@@ -24,7 +24,7 @@ export const ordersApi = {
     if (params.fecha_inicio) queryParams.fecha_inicio = params.fecha_inicio;
     if (params.fecha_fin) queryParams.fecha_fin = params.fecha_fin;
 
-    const response = await apiClient.get('/orders', { params: queryParams });
+    const response = await apiClient.get('/orders/', { params: queryParams });
     return response.data;
   },
 
@@ -49,7 +49,7 @@ export const ordersApi = {
       fecha_entrega_estimada: data.fecha_entrega_estimada,
       observaciones: data.observaciones?.trim() || null,
     };
-    const response = await apiClient.post('/orders', payload);
+    const response = await apiClient.post('/orders/', payload);
     return response.data;
   },
 

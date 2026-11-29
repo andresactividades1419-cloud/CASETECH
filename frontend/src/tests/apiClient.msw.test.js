@@ -75,17 +75,18 @@ describe('clientes de src/api: caso feliz', () => {
 });
 
 describe('clientes de src/api: cada función llama al endpoint correcto', () => {
+  // Las rutas de colección llevan barra final (ver la regla en api/client.js, semana 7).
   it.each([
     ['GET /materials/1', () => materialsApi.getMaterialById(1)],
-    ['POST /materials', () => materialsApi.createMaterial({ nombre: 'Cemento', unidad_medida: 'kg' })],
+    ['POST /materials/', () => materialsApi.createMaterial({ nombre: 'Cemento', unidad_medida: 'kg' })],
     ['PUT /materials/1', () => materialsApi.updateMaterial(1, { nombre: 'Cemento' })],
     ['PATCH /materials/1/status', () => materialsApi.toggleMaterialStatus(1)],
     ['GET /providers/4', () => providersApi.getProviderById(4)],
-    ['POST /providers', () => providersApi.createProvider({ nit: '900123456-7', nombre_empresa: 'Aceros' })],
+    ['POST /providers/', () => providersApi.createProvider({ nit: '900123456-7', nombre_empresa: 'Aceros' })],
     ['PUT /providers/4', () => providersApi.updateProvider(4, { nombre_empresa: 'Aceros' })],
     ['PATCH /providers/4/status', () => providersApi.toggleProviderStatus(4)],
     ['GET /orders/7', () => ordersApi.getOrderById(7)],
-    ['POST /orders', () => ordersApi.createOrder({ cliente: 'Andina', tipo_caseton_id: '1', cantidad: '10', fecha_entrega_estimada: '2099-12-31' })],
+    ['POST /orders/', () => ordersApi.createOrder({ cliente: 'Andina', tipo_caseton_id: '1', cantidad: '10', fecha_entrega_estimada: '2099-12-31' })],
     ['PATCH /orders/7/status', () => ordersApi.updateOrderStatus(7, 'CANCELADO')],
     ['GET /orders/7/recipe-preview', () => ordersApi.getRecipePreview(7)],
     ['GET /purchases/2', () => purchasesApi.getPurchaseById(2)],
@@ -93,11 +94,11 @@ describe('clientes de src/api: cada función llama al endpoint correcto', () => 
     ['GET /stock-adjustments/3', () => adjustmentsApi.getAdjustmentById(3)],
     ['POST /stock-adjustments/', () => adjustmentsApi.createAdjustment({ material_id: '1', tipo: 'MERMA', cantidad: '2', motivo: 'Lona rota en el traslado' })],
     ['POST /stock-adjustments/3/review', () => adjustmentsApi.reviewAdjustment(3, { aprobado: true })],
-    ['POST /recipes', () => recipesApi.createRecipe({ tipo_caseton_id: '1', material_id: '2', cantidad_por_unidad: '1.5' })],
+    ['POST /recipes/', () => recipesApi.createRecipe({ tipo_caseton_id: '1', material_id: '2', cantidad_por_unidad: '1.5' })],
     ['PUT /recipes/5', () => recipesApi.updateRecipe(5, '2.5')],
     ['DELETE /recipes/5', () => recipesApi.deleteRecipe(5)],
     ['GET /users/2', () => usersApi.getUserById(2)],
-    ['POST /users', () => usersApi.createUser({ email: 'nuevo@casetech.com' })],
+    ['POST /users/', () => usersApi.createUser({ email: 'nuevo@casetech.com' })],
     ['PUT /users/2', () => usersApi.updateUser(2, { nombre_completo: 'Nuevo' })],
     ['PATCH /users/2/status', () => usersApi.toggleUserStatus(2)],
     ['GET /dashboard/metrics', () => dashboardApi.getDashboardMetrics()],

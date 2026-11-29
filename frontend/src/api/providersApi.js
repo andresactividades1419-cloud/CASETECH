@@ -39,7 +39,7 @@ export const providersApi = {
       queryParams.search = String(searchTerm).trim();
     }
 
-    const response = await apiClient.get('/providers', { params: queryParams });
+    const response = await apiClient.get('/providers/', { params: queryParams });
     return response.data;
   },
 
@@ -58,7 +58,7 @@ export const providersApi = {
    */
   async createProvider(data) {
     const payload = normalizeProviderPayload(data);
-    const response = await apiClient.post('/providers', payload);
+    const response = await apiClient.post('/providers/', payload);
     return response.data;
   },
 

@@ -13,7 +13,7 @@ export const productTypesApi = {
    * @returns {Promise<{ total: number, items: Array }>}
    */
   async getProductTypes() {
-    const response = await apiClient.get('/product-types');
+    const response = await apiClient.get('/product-types/');
     return response.data;
   },
 };
