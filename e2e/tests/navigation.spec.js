@@ -1,4 +1,4 @@
-import { test, expect } from '@playwright/test';
+import { test, expect } from './support/fixtures.js';
 
 // Cada módulo del menú: el texto del enlace, la URL a la que lleva
 // y el título que la persona debe ver al llegar.
@@ -13,12 +13,10 @@ const modulos = [
 ];
 
 test.describe('Navegación - Menú lateral', () => {
-  test('el administrador puede abrir cada módulo del menú y ve su título', async ({ page }) => {
-    // ARRANGE: iniciar sesión como administrador (ve todos los módulos)
-    await page.goto('/login');
-    await page.getByRole('textbox', { name: /correo electrónico/i }).fill('admin@casetech.com');
-    await page.getByRole('textbox', { name: /contraseña/i }).fill('Admin1234*');
-    await page.getByRole('button', { name: /iniciar sesión/i }).click();
+  test('el administrador puede abrir cada módulo del menú y ve su título', async ({ page, loginAs }) => {
+    // ARRANGE: sesión de administrador abierta por API (este test no prueba el login)
+    await loginAs('admin');
+    await page.goto('/');
     await expect(page.getByRole('heading', { name: /panel general de operaciones/i })).toBeVisible();
 
     for (const modulo of modulos) {

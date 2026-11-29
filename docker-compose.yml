@@ -58,6 +58,83 @@ services:
       retries: 15
 
   # ============================================================
+  # Servicios para los E2E (bootcamp de testing, semana 7)
+  # ============================================================
+  # ¿Qué? Un backend y un frontend aparte, conectados a la BD de PRUEBAS (db-test).
+  # ¿Para qué? Que Playwright pruebe la app completa sin tocar la BD de desarrollo.
+  # ¿Impacto? Perfil "test": "docker compose up" normal no los levanta.
+  #   Levantar:  docker compose up -d --wait db-test backend-e2e frontend-e2e
+  #   Apagar:    docker compose stop frontend-e2e backend-e2e db-test
+  backend-e2e:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: casetech-backend-e2e
+    profiles: ["test"]
+    environment:
+      # Misma BD desechable de la semana 6 (datos en memoria).
+      DATABASE_URL: postgresql://casetech_test:casetech_test@db-test:5432/casetech_test
+      POSTGRES_PASSWORD: casetech_test
+      JWT_SECRET: ${JWT_SECRET:?JWT_SECRET debe configurarse en .env}
+      ENVIRONMENT: development
+      CORS_ORIGINS: '["http://localhost:3001","http://127.0.0.1:3001"]'
+      # Usuarios de prueba que init_db siembra al arrancar (ver .env.example).
+      ADMIN_INITIAL_PASSWORD: ${E2E_ADMIN_PASSWORD:?E2E_ADMIN_PASSWORD debe configurarse en .env}
+      OPERARIO_INITIAL_PASSWORD: ${E2E_OPERARIO_PASSWORD:?E2E_OPERARIO_PASSWORD debe configurarse en .env}
+      # La suite inicia sesión muchas veces por minuto: sin esto, /auth/login daría 429.
+      RATE_LIMIT_ENABLED: "false"
+      SQL_ECHO: "false"
+    volumes:
+      - ./backend:/app
+      - backend_venv:/app/.venv
+    ports:
+      # 8001 en tu computador: el 8000 es el backend de desarrollo.
+      - "8001:8000"
+    networks:
+      - casetech-network
+    depends_on:
+      db-test:
+        condition: service_healthy
+    command: ["sh", "-c", "alembic upgrade head && uvicorn app.main:app --host 0.0.0.0 --port 8000"]
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health', timeout=4)"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+      start_period: 20s
+
+  frontend-e2e:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+      target: development
+    container_name: casetech-frontend-e2e
+    profiles: ["test"]
+    environment:
+      # Habla con backend-e2e (8001), no con el de desarrollo (8000).
+      VITE_API_URL: http://localhost:8001
+    volumes:
+      - ./frontend:/app
+      - frontend_e2e_node_modules:/app/node_modules
+    ports:
+      # 3001 en tu computador: el 3000 es el frontend de desarrollo.
+      - "3001:3000"
+    command: sh -c "pnpm install --config.confirmModulesPurge=false && pnpm run dev"
+    networks:
+      - casetech-network
+    depends_on:
+      backend-e2e:
+        condition: service_healthy
+    healthcheck:
+      # 127.0.0.1 y no localhost: en Alpine "localhost" resuelve a IPv6 y Vite escucha en IPv4.
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:3000/ > /dev/null || exit 1"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+      # La primera vez, pnpm install en el volumen nuevo tarda ~2-3 minutos.
+      start_period: 240s
+
+  # ============================================================
   # Servicio: Backend FastAPI (Python 3.11 + UV)
   # ============================================================
   backend:
@@ -134,6 +211,9 @@ volumes:
   backend_venv:
     driver: local
   frontend_node_modules:
+    driver: local
+  # node_modules propio del frontend de los E2E (no comparte el del frontend de desarrollo).
+  frontend_e2e_node_modules:
     driver: local
 
 # ============================================================
