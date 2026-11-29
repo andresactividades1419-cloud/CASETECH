@@ -14,6 +14,7 @@ from typing import Any
 
 import bcrypt
 from jose import jwt
+from starlette.concurrency import run_in_threadpool
 
 from app.core.config import settings
 
@@ -56,6 +57,23 @@ def get_password_hash(password: str) -> str:
         password.encode("utf-8"),
         bcrypt.gensalt(),
     ).decode("utf-8")
+
+
+# ¿Qué? Versiones async de verify_password y get_password_hash: hacen el cálculo de
+#       bcrypt en un hilo aparte (run_in_threadpool, de Starlette/FastAPI).
+# ¿Para qué? bcrypt gasta CPU a propósito (~0,3 s por contraseña). Llamado directo dentro
+#       de un endpoint async, bloqueaba el servidor: mientras calculaba, NINGUNA otra
+#       petición avanzaba (medido en la semana 7: /health pasaba de 0,009 s a 0,43 s
+#       con 10 logins simultáneos, y los E2E en paralelo superaban los 5 s de espera).
+# ¿Impacto? Mismo resultado que las funciones originales; los endpoints deben usar estas.
+#       Las originales siguen para scripts y arranque (init_db, create_admin), que no
+#       atienden peticiones.
+async def verify_password_async(plain_password: str, hashed_password: str) -> bool:
+    return await run_in_threadpool(verify_password, plain_password, hashed_password)
+
+
+async def get_password_hash_async(password: str) -> str:
+    return await run_in_threadpool(get_password_hash, password)
 
 
 # ---------------------------------------------------------------------------

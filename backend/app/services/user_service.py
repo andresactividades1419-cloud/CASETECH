@@ -12,7 +12,7 @@ from fastapi import HTTPException, status
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.core.security import get_password_hash
+from app.core.security import get_password_hash_async
 from app.models.role import Role
 from app.models.user import User
 from app.schemas.user import (
@@ -139,7 +139,7 @@ async def create_user(db: AsyncSession, user_in: UserCreate) -> UserAdminRead:
     new_user = User(
         nombre_completo=user_in.nombre_completo,
         email=user_in.email,
-        password_hash=get_password_hash(user_in.password),
+        password_hash=await get_password_hash_async(user_in.password),
         rol_id=user_in.rol_id,
         activo=user_in.activo,
     )
@@ -204,7 +204,7 @@ async def update_user(
         user.activo = user_in.activo
 
     if user_in.password is not None and user_in.password.strip():
-        user.password_hash = get_password_hash(user_in.password.strip())
+        user.password_hash = await get_password_hash_async(user_in.password.strip())
 
     await db.commit()
     await db.refresh(user)
