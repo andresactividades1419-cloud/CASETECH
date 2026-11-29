@@ -304,15 +304,25 @@ docker compose exec frontend pnpm run test:run
 ```
 
 ### Pruebas de extremo a extremo (Playwright)
-Necesitan el stack de desarrollo levantado (`docker compose up -d`) y los usuarios de demostración.
+Corren contra una copia aparte de la app conectada a la **BD de pruebas**, nunca contra la de desarrollo: `frontend-e2e` (puerto **3001**) → `backend-e2e` (puerto **8001**) → `db-test`. Los usuarios de prueba salen de `E2E_ADMIN_PASSWORD` y `E2E_OPERARIO_PASSWORD` en tu `.env` (cópialas de `.env.example`).
 ```bash
+# 1) Levantar la app de los E2E (la primera vez tarda ~3 minutos: instala dependencias)
+docker compose up -d --wait db-test backend-e2e frontend-e2e
+
+# 2) Correr los E2E
 cd e2e
 pnpm install
 pnpm exec playwright install chromium   # solo la primera vez
 pnpm test                                # o: pnpm run test:ui  (modo visual)
-pnpm run report                          # abre el informe HTML de la última ejecución
+pnpm exec playwright test --repeat-each=5   # estabilidad: cada test 5 veces, en paralelo
+pnpm run report                          # abre el informe HTML (con trazas de los fallos)
+
+# 3) Apagarla
+docker compose stop frontend-e2e backend-e2e db-test
 ```
-Si el frontend corre en otro puerto: `FRONT_PORT=3001 pnpm test`.
+- La sesión se abre **por API** en cada test (fixture `loginAs` en `e2e/tests/support/fixtures.js`), no por la pantalla: el refresh token rota en cada uso y no se puede guardar una vez para todos los tests.
+- Los tests marcados `@carrera` (defectos de concurrencia, p. ej. [#154](https://github.com/andresactividades1419-cloud/CASETECH/issues/154)) no corren en la suite normal: `pnpm exec playwright test --grep @carrera --workers=1`.
+- ⚠️ No uses `docker compose down -v`: borra también la BD de **desarrollo**.
 
 ### Calidad de código
 ```bash
