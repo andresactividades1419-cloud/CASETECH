@@ -22,6 +22,13 @@ const baseURL = rawApiUrl.endsWith('/api/v1')
   ? rawApiUrl
   : `${rawApiUrl.replace(/\/+$/, '')}/api/v1`;
 
+// ¿Qué? Regla para todos los clientes de src/api: las rutas de colección van CON barra
+//       final ('/orders/', '/materials/', '/users/'...), igual que en el backend.
+// ¿Para qué? Sin la barra, FastAPI responde 307 y el navegador hace una segunda petición.
+//       Además, con la red interceptada (Playwright page.route, red lenta simulada),
+//       el navegador cancela esa redirección (ERR_ABORTED) y la pantalla no carga
+//       (hallazgo E2E de la semana 7).
+// ¿Impacto? Una petición menos por cada listado o creación.
 export const apiClient = axios.create({
   baseURL,
   headers: {
@@ -50,7 +57,12 @@ apiClient.interceptors.request.use(
 // si varias requests reciben 401 al mismo tiempo.
 let refreshPromise = null;
 
-function refreshAccessToken() {
+// ¿Qué? Se exporta para que AuthContext la use al restaurar la sesión (bootcamp semana 7).
+// ¿Para qué? Que TODO /auth/refresh de la app pase por la misma promesa compartida.
+// ¿Impacto? Sin esto, React StrictMode (desarrollo) o dos llamadas seguidas mandaban
+//   dos refresh con la misma cookie; como el backend rota el token, uno recibía 401
+//   y la sesión se cerraba al abrir la app.
+export function refreshAccessToken() {
   if (!refreshPromise) {
     refreshPromise = axios
       .post(`${baseURL}/auth/refresh`, {}, { withCredentials: true })

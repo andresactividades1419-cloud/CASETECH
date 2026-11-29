@@ -12,7 +12,7 @@ export const usersApi = {
    * @param {Object} params - { skip, limit, search, rol_id }
    */
   async getUsers(params = {}) {
-    const response = await apiClient.get('/users', { params });
+    const response = await apiClient.get('/users/', { params });
     return response.data;
   },
 
@@ -30,7 +30,7 @@ export const usersApi = {
    * @param {Object} data - { email, nombre_completo, password, rol_id, activo }
    */
   async createUser(data) {
-    const response = await apiClient.post('/users', data);
+    const response = await apiClient.post('/users/', data);
     return response.data;
   },
 

@@ -164,6 +164,17 @@ class ProviderRead(ProviderBase):
 
     model_config = {"from_attributes": True}
 
+    # ¿Qué? Al LEER, un correo vacío ('') guardado en la BD se trata como "sin correo".
+    # ¿Para qué? Antes de la semana 7, crear un proveedor sin correo guardaba '' y la
+    #   lectura fallaba (500 al listar). Esto recupera esas filas sin tocar los datos.
+    # ¿Impacto? Solo afecta la respuesta: crear y editar siguen validando el correo.
+    @field_validator("contacto_email", mode="before")
+    @classmethod
+    def correo_vacio_es_none(cls, valor: object) -> object:
+        if isinstance(valor, str) and not valor.strip():
+            return None
+        return valor
+
 
 # ---------------------------------------------------------------------------
 # ProviderListResponse — wrapper de paginación

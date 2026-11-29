@@ -123,6 +123,16 @@ class Settings(BaseSettings):
     OPERARIO_INITIAL_PASSWORD: SecretStr = SecretStr("")
 
     # --------------------------------------------------------------------------
+    # Rate limiting
+    # --------------------------------------------------------------------------
+    # ¿Qué? Interruptor del límite de peticiones (slowapi), encendido por defecto.
+    # ¿Para qué? Apagarlo SOLO en el backend de los E2E (docker-compose, servicio
+    #   backend-e2e): la suite inicia sesión muchas veces por minuto y el límite
+    #   de /auth/login (10/minuto) respondería 429 en vez de lo que se prueba.
+    # ¿Impacto? En desarrollo y producción no cambia nada: sigue en True.
+    RATE_LIMIT_ENABLED: bool = True
+
+    # --------------------------------------------------------------------------
     # CORS
     # --------------------------------------------------------------------------
     CORS_ORIGINS: list[str] | str = [
@@ -260,7 +270,9 @@ def load_settings() -> Settings:
                 detalle = "falta definirla (agrégala en el archivo .env)."
             else:
                 detalle = str(error["msg"]).removeprefix("Value error, ")
-            lineas.append(f"  • {variable}: {detalle}" if variable else f"  • {detalle}")
+            lineas.append(
+                f"  • {variable}: {detalle}" if variable else f"  • {detalle}"
+            )
 
         print(
             "\n❌ CASETECH no pudo arrancar: la configuración de entorno es inválida.\n"

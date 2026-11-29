@@ -15,7 +15,7 @@ export const recipesApi = {
     const queryParams = {};
     if (params.tipo_caseton_id) queryParams.tipo_caseton_id = params.tipo_caseton_id;
 
-    const response = await apiClient.get('/recipes', { params: queryParams });
+    const response = await apiClient.get('/recipes/', { params: queryParams });
     return response.data;
   },
 
@@ -24,7 +24,7 @@ export const recipesApi = {
    * @param {Object} data - { tipo_caseton_id, material_id, cantidad_por_unidad }
    */
   async createRecipe(data) {
-    const response = await apiClient.post('/recipes', {
+    const response = await apiClient.post('/recipes/', {
       tipo_caseton_id: Number(data.tipo_caseton_id),
       material_id: Number(data.material_id),
       cantidad_por_unidad: Number(data.cantidad_por_unidad),

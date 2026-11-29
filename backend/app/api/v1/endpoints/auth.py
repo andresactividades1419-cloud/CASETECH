@@ -29,9 +29,9 @@ from app.core.limiter import limiter
 from app.core.security import (
     create_access_token,
     create_refresh_token,
-    get_password_hash,
+    get_password_hash_async,
     hash_refresh_token,
-    verify_password,
+    verify_password_async,
 )
 from app.models.refresh_token import RefreshToken
 from app.models.role import Role
@@ -52,14 +52,18 @@ REFRESH_COOKIE_PATH = "/api/v1/auth"
 MAX_LOGIN_ATTEMPTS = 5
 
 
-async def _issue_refresh_cookie(response: Response, db: AsyncSession, usuario_id: int) -> None:
+async def _issue_refresh_cookie(
+    response: Response, db: AsyncSession, usuario_id: int
+) -> None:
     """
     Crea una fila nueva en ``refresh_tokens`` y la entrega al navegador como
     cookie httpOnly. El valor en texto plano solo existe en este momento;
     en base de datos únicamente se guarda su hash (ver security.py).
     """
     raw_token = create_refresh_token()
-    expires_at = datetime.now(tz=UTC) + timedelta(days=settings.REFRESH_TOKEN_EXPIRE_DAYS)
+    expires_at = datetime.now(tz=UTC) + timedelta(
+        days=settings.REFRESH_TOKEN_EXPIRE_DAYS
+    )
 
     db.add(
         RefreshToken(
@@ -123,7 +127,10 @@ async def login(
     )
     user: User | None = result.scalar_one_or_none()
 
-    if user is None or not verify_password(form_data.password, user.password_hash):
+    # bcrypt en un hilo aparte: no bloquea las demás peticiones (bootcamp semana 7)
+    if user is None or not await verify_password_async(
+        form_data.password, user.password_hash
+    ):
         # Issue #80: contar intentos fallidos solo sobre cuentas reales y
         # activas -- una cuenta inexistente o ya desactivada no acumula
         # contador (no aporta nada y evita revelar por timing si existe).
@@ -320,7 +327,7 @@ async def register(
     new_user = User(
         nombre_completo=user_in.nombre_completo,
         email=user_in.email,
-        password_hash=get_password_hash(user_in.password),
+        password_hash=await get_password_hash_async(user_in.password),
         rol_id=user_in.rol_id,
         activo=user_in.activo,
     )
@@ -459,7 +466,7 @@ async def update_user(
         user.activo = user_update.activo
 
     if user_update.password is not None and user_update.password.strip():
-        user.password_hash = get_password_hash(user_update.password.strip())
+        user.password_hash = await get_password_hash_async(user_update.password.strip())
 
     await db.commit()
     await db.refresh(user)

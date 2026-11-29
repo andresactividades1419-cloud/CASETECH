@@ -26,7 +26,7 @@ export const materialsApi = {
       queryParams.alerta_stock = params.alerta_stock;
     }
 
-    const response = await apiClient.get('/materials', { params: queryParams });
+    const response = await apiClient.get('/materials/', { params: queryParams });
     return response.data;
   },
 
@@ -50,7 +50,7 @@ export const materialsApi = {
       stock_actual: Number(data.stock_actual) || 0,
       stock_minimo: Number(data.stock_minimo) || 0,
     };
-    const response = await apiClient.post('/materials', payload);
+    const response = await apiClient.post('/materials/', payload);
     return response.data;
   },
 

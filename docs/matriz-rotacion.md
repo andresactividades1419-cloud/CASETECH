@@ -14,9 +14,9 @@ Reglas:
 
 | Integrante (usuario GitHub) | S1 | S2 | S3 | S4 | S5 | S6 | S7 | S8 | S9 |
 |---|---|---|---|---|---|---|---|---|---|
-| @andres141918-prog | E2E | API | Front: ProtectedRoute + menú por rol | Front (contrato que consume el frontend) | E2E: estados simulados con page.route (+ cliente HTTP con MSW) | BD: Stored Procedures contra PostgreSQL (+ montaje de la BD de pruebas) | | | |
-| @javieburgossepul-cpu | E2E | Front | Front: OrderModal (+ responsable del backend ≥ 40 %) | E2E (seguridad y contrato de errores) | API: dependencia del reloj | BD: restricciones de las tablas materiales y proveedores | | | |
-| @oscark2209 | E2E | E2E (CI con umbral) | Front: LoginPage | API (recurso principal: pedidos) | BD: sesión de base de datos como dependencia | API: pedidos contra PostgreSQL real | | | |
+| @andres141918-prog | E2E | API | Front: ProtectedRoute + menú por rol | Front (contrato que consume el frontend) | E2E: estados simulados con page.route (+ cliente HTTP con MSW) | BD: Stored Procedures contra PostgreSQL (+ montaje de la BD de pruebas) | E2E: acceso (login, rol, bloqueo) + base de la suite | | |
+| @javieburgossepul-cpu | E2E | Front | Front: OrderModal (+ responsable del backend ≥ 40 %) | E2E (seguridad y contrato de errores) | API: dependencia del reloj | BD: restricciones de las tablas materiales y proveedores | E2E: pedido → producción | | |
+| @oscark2209 | E2E | E2E (CI con umbral) | Front: LoginPage | API (recurso principal: pedidos) | BD: sesión de base de datos como dependencia | API: pedidos contra PostgreSQL real | E2E: compra de material (+ cobertura del frontend) | | |
 
 > **Excepción S2**: en S1 los tres integrantes trabajaron en E2E. Con un grupo de 3 (Front, API y E2E) es inevitable que una persona repita E2E en S2. La asume @oscark2209 con el montaje del CI con umbral (`.github/workflows/tests.yml`), que es un entregable distinto al test Playwright de S1. Según la regla de rotación, en S3–S5 debe pasar por Front, API y BD antes de volver a E2E.
 
@@ -74,6 +74,17 @@ Primero se fusiona la preparación compartida (BD de pruebas `db-test` y fixture
 | @oscark2209 | API: pedidos contra BD real | `test/week-06-api-orders-real-db` | 4 tests de integración verificados en la BD + 5 unitarios + mutante; hallazgo corregido: `cantidad` > 2³¹-1 y `tipo_caseton_id` > 2⁶³-1 respondían **500** — PR #151 |
 
 **Prueba de fuego:** la suite de integración completa (21 tests) pasa dos veces seguidas con `db-test` recién levantada y deja las tablas vacías (verificado por @andres141918-prog; pendiente la corrida en el computador de @javieburgossepul-cpu).
+
+### Ramas de trabajo S7 (desde `develop`) — semana de tema común: todos en E2E
+
+S7 no cuenta para la rotación. Primero se fusiona la base de la suite; después cada integrante escribe los E2E de su flujo crítico.
+
+| Integrante | Flujo crítico (por qué) | Rama | Entregable |
+|---|---|---|---|
+| @andres141918-prog | Base de la suite | `chore/week-07-e2e-suite-setup` | `backend-e2e` (8001) y `frontend-e2e` (3001) contra `db-test`; sesión por API (`loginAs`) y datos por API (`api`); credenciales en `.env`; límite de login apagado solo en `backend-e2e`; objeto de página del login |
+| @andres141918-prog | **Acceso** (controla quién entra y qué puede tocar) | `chore/week-07-e2e-suite-setup` | 5 E2E: menú del operario, "Acceso Restringido", un solo `/auth/refresh`, bloqueo de cuenta, carrera del refresh (`@carrera`, `test.fail`, issue #154). Hallazgos corregidos: mensaje de cuenta bloqueada/desactivada; doble refresh al abrir la app; bcrypt bloqueaba el servidor; un proveedor sin correo daba **500** al crear y rompía el listado de proveedores y el formulario de compras; 11 llamadas sin barra final (307) que se cancelaban con la red interceptada |
+| @javieburgossepul-cpu | **Pedido → producción** (lo que se fabrica y se vende) | `test/week-07-e2e-orders` | ≥ 2 E2E + doble envío en "Crear pedido" + mutante |
+| @oscark2209 | **Compra de material** (mueve dinero e inventario) | `test/week-07-e2e-purchases` | ≥ 2 E2E + doble envío en "Registrar compra" + mutante; tests de Recetas para el piso del 75 % del frontend |
 
 ## Cobertura semanal
 
