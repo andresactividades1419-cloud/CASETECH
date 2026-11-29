@@ -65,23 +65,25 @@ async def create_provider(
                 NULL
             )
         """)
+
+        # ¿Qué? Los campos opcionales vacíos se envían como NULL (None), no como "".
+        # ¿Para qué? Con "" el procedimiento guardaba contacto_email = '', que no es un
+        #   correo válido: ProviderRead fallaba al leerlo y el API respondía 500, tanto al
+        #   crear como al LISTAR proveedores (un solo proveedor sin correo rompía la página
+        #   de Proveedores y el formulario de Compras). Hallazgo E2E de la semana 7.
+        # ¿Impacto? Las columnas son nullable: un dato que no se dio queda NULL.
+        def opcional(valor: object) -> str | None:
+            return str(valor).strip() or None if valor else None
+
         await db.execute(
             query,
             {
                 "nit": str(provider_in.nit).strip(),
                 "nombre_empresa": str(provider_in.nombre_empresa).strip(),
-                "contacto_nombre": str(provider_in.contacto_nombre).strip()
-                if provider_in.contacto_nombre
-                else "",
-                "contacto_telefono": str(provider_in.contacto_telefono).strip()
-                if provider_in.contacto_telefono
-                else "",
-                "contacto_email": str(provider_in.contacto_email).strip()
-                if provider_in.contacto_email
-                else "",
-                "direccion": str(provider_in.direccion).strip()
-                if provider_in.direccion
-                else "",
+                "contacto_nombre": opcional(provider_in.contacto_nombre),
+                "contacto_telefono": opcional(provider_in.contacto_telefono),
+                "contacto_email": opcional(provider_in.contacto_email),
+                "direccion": opcional(provider_in.direccion),
                 "usuario_id": user_id,
             },
         )
