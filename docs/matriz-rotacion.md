@@ -82,9 +82,9 @@ S7 no cuenta para la rotación. Primero se fusiona la base de la suite; después
 | Integrante | Flujo crítico (por qué) | Rama | Entregable |
 |---|---|---|---|
 | @andres141918-prog | Base de la suite | `chore/week-07-e2e-suite-setup` | `backend-e2e` (8001) y `frontend-e2e` (3001) contra `db-test`; sesión por API (`loginAs`) y datos por API (`api`); credenciales en `.env`; límite de login apagado solo en `backend-e2e`; objeto de página del login |
-| @andres141918-prog | **Acceso** (controla quién entra y qué puede tocar) | `chore/week-07-e2e-suite-setup` | 5 E2E: menú del operario, "Acceso Restringido", un solo `/auth/refresh`, bloqueo de cuenta, carrera del refresh (`@carrera`, `test.fail`, issue #154). Hallazgos corregidos: mensaje de cuenta bloqueada/desactivada; doble refresh al abrir la app; bcrypt bloqueaba el servidor; un proveedor sin correo daba **500** al crear y rompía el listado de proveedores y el formulario de compras; 11 llamadas sin barra final (307) que se cancelaban con la red interceptada |
-| @javieburgossepul-cpu | **Pedido → producción** (lo que se fabrica y se vende) | `test/week-07-e2e-orders` | ≥ 2 E2E + doble envío en "Crear pedido" + mutante |
-| @oscark2209 | **Compra de material** (mueve dinero e inventario) | `test/week-07-e2e-purchases` | ≥ 2 E2E + doble envío en "Registrar compra" + mutante; tests de Recetas para el piso del 75 % del frontend |
+| @andres141918-prog | **Acceso** (controla quién entra y qué puede tocar) | `chore/week-07-e2e-suite-setup` | 5 E2E: menú del operario, "Acceso Restringido", un solo `/auth/refresh`, bloqueo de cuenta, carrera del refresh (`@carrera`, `test.fail`, issue #154) — PR #155. Hallazgos corregidos: mensaje de cuenta bloqueada/desactivada; doble refresh al abrir la app; bcrypt bloqueaba el servidor; un proveedor sin correo daba **500** al crear y rompía el listado de proveedores y el formulario de compras; 11 llamadas sin barra final (307) que se cancelaban con la red interceptada |
+| @javieburgossepul-cpu | **Pedido → producción** (lo que se fabrica y se vende) | `test/week-07-e2e-orders` | 3 E2E: pedido por el formulario hasta `EN_PRODUCCION`, déficit de materiales visible, doble clic en "Registrar Pedido" con el `POST` retrasado (sin defecto: un solo pedido) + mutante (sin `submitting`, 2 pedidos) — PR #157 |
+| @oscark2209 | **Compra de material** (mueve dinero e inventario) | `test/week-07-e2e-purchases` | 3 E2E: la compra sube el stock exacto, el proveedor desactivado no aparece, doble clic en "Confirmar Compra" con el `POST` retrasado (sin defecto: una sola compra) + mutante (sin `submitting`, 2 compras). Hallazgo corregido: etiquetas del formulario de compras sin `htmlFor` y campos de línea sin nombre accesible. 12 tests de `RecipeModal` (0 % → 100 %) — PR #156 |
 
 ## Cobertura semanal
 
@@ -98,6 +98,7 @@ Anota la cobertura real al cerrar cada semana. El umbral de la semana siguiente 
 | S4 | 61.63% | 76.50% | Front: 61% · Back: 76% — ambos ya superan el piso de S5 (60 %) |
 | S5 | 66.53% | 76.93% | Front: 66% · Back: 76% — el frontend todavía no alcanza el piso de S6 (70 %): faltan ~3.5 puntos |
 | S6 | 73.22% | 76.96% | Front: 73% · Back: 76% — los dos superan el piso de S6 (70 %). Para S7 (75 %) al frontend le faltan ~1.8 puntos; para S8 (80 %) faltan ~6.8 (front) y ~3 (back). Medido **sin** `TEST_DATABASE_URL` (los 21 tests de integración se saltan en el CI) |
+| S7 | 76.21% | 77.10% | Front: 76% · Back: 77% — los dos superan el piso de S7 (75 %). **Margen muy chico** (0.21 front, 0.10 back): todo código nuevo debe traer sus tests. Para S8 (80 %) faltan ~3.8 (front) y ~2.9 (back). E2E: 80/80 con `--repeat-each=5` en paralelo (los 3 flujos) y `@carrera` reproduce #154 |
 
 ## Registro de vocero aleatorio
 
