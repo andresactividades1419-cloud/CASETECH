@@ -5,6 +5,7 @@
  */
 
 import apiClient from './client';
+import { getLocalToday } from '../utils/dateUtils';
 import downloadCsvResponse from '../utils/downloadCsv';
 
 /**
@@ -39,7 +40,7 @@ export const providersApi = {
       queryParams.search = String(searchTerm).trim();
     }
 
-    const response = await apiClient.get('/providers', { params: queryParams });
+    const response = await apiClient.get('/providers/', { params: queryParams });
     return response.data;
   },
 
@@ -58,7 +59,7 @@ export const providersApi = {
    */
   async createProvider(data) {
     const payload = normalizeProviderPayload(data);
-    const response = await apiClient.post('/providers', payload);
+    const response = await apiClient.post('/providers/', payload);
     return response.data;
   },
 
@@ -101,7 +102,7 @@ export const providersApi = {
 
     downloadCsvResponse(
       response,
-      `proveedores_casetech_${new Date().toISOString().slice(0, 10).replace(/-/g, '')}.csv`
+      `proveedores_casetech_${getLocalToday().replace(/-/g, '')}.csv`
     );
     return true;
   },

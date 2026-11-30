@@ -2,7 +2,7 @@
 
 > **Versión:** 1.0.0  
 > **Fecha:** Agosto 2026  
-> **Equipo:** Andrés Fernández · Oscar Ruiz · Javier Sepúlveda · Angélica Arregoces  
+> **Equipo:** Andrés Fernández · Oscar Ruiz · Javier Sepúlveda  
 > **Clasificación:** Documento Interno — Especificación de Requisitos de Software (SRS)  
 > **Patrón arquitectónico:** ERP Web Modular de Producción por Recetas (BOM — Bill of Materials) · Caso de uso inicial: fábrica de casetones
 
@@ -476,6 +476,81 @@ El sistema debe registrar automáticamente un log de auditoría de las acciones 
 
 ---
 
+### RF16 — Registro de Compras a Proveedores e Ingreso de Stock
+
+**Módulo:** 3 — Inventario y Abastecimiento  
+**Prioridad:** Must Have  
+**Actor principal:** ADMINISTRADOR, OPERARIO
+
+**Descripción:**  
+El sistema debe permitir registrar órdenes de compra a proveedores activos con una o más líneas (material, cantidad, precio unitario). Al confirmarse, el sistema suma el stock de cada material y registra un movimiento `INGRESO_COMPRA` en el Kardex, todo en una sola transacción: si cualquier línea falla, no se aplica ninguna.
+
+**Reglas:**
+- El proveedor debe existir y estar activo; cada material debe existir y estar activo.
+- Cantidad mayor que 0, precio unitario mayor o igual a 0 y al menos una línea.
+- Código consecutivo anual `CMP-AAAA-XXXXX`; subtotal por línea y total de la compra calculados por el sistema.
+- Consulta paginada del historial con filtros por código, proveedor y rango de fechas, y detalle de cada compra.
+
+**Endpoints:** `POST /api/v1/purchases`, `GET /api/v1/purchases`, `GET /api/v1/purchases/{id}`  
+**Tablas:** `compras`, `detalle_compras`, `movimientos_inventario`, `materiales`
+
+---
+
+### RF17 — Gestión de Materias Primas
+
+**Módulo:** 3 — Inventario  
+**Prioridad:** Must Have  
+**Actor principal:** ADMINISTRADOR
+
+**Descripción:**  
+El ADMINISTRADOR debe poder crear, editar y desactivar (borrado lógico) las materias primas del catálogo. Los usuarios autenticados solo pueden consultarlas.
+
+**Reglas:**
+- Nombre único (mínimo 3 caracteres); duplicado responde `HTTP 409`.
+- Stock inicial y stock mínimo mayores o iguales a 0.
+- Un material desactivado no puede usarse en compras nuevas ni ofrecerse en recetas, pero conserva su historial.
+
+**Endpoints:** `POST /api/v1/materials`, `PUT /api/v1/materials/{id}`, `PATCH /api/v1/materials/{id}/status` (solo ADMINISTRADOR); `GET /api/v1/materials` (cualquier usuario autenticado)
+
+---
+
+### RF18 — Administración de Recetas BOM
+
+**Módulo:** 2 — Pedidos y Producción  
+**Prioridad:** Must Have  
+**Actor principal:** ADMINISTRADOR
+
+**Descripción:**  
+El ADMINISTRADOR debe poder definir, para cada tipo de casetón, qué materiales lleva y en qué cantidad por unidad (la receta o BOM), sin modificar la base de datos manualmente. Los pedidos nuevos usan la receta vigente tanto en la previsualización como en el descuento de inventario.
+
+**Reglas:**
+- Un material solo puede aparecer una vez por tipo de casetón; duplicarlo responde `HTTP 409`.
+- La cantidad por unidad debe ser mayor que 0.
+- Consultar recetas está permitido a cualquier usuario autenticado; crear, editar y eliminar solo al ADMINISTRADOR.
+
+**Endpoints:** `GET /api/v1/recipes`; `POST`, `PUT /{id}` y `DELETE /{id}` bajo `/api/v1/recipes` (solo ADMINISTRADOR)
+
+---
+
+### RF19 — Renovación de Sesión y Bloqueo por Intentos Fallidos
+
+**Módulo:** 0 — Seguridad  
+**Prioridad:** Should Have  
+**Actor principal:** Todos los usuarios
+
+**Descripción:**  
+Además del inicio de sesión (RF01), el sistema debe mantener la sesión de forma segura y proteger las cuentas contra la fuerza bruta.
+
+**Reglas:**
+- **Sesión:** el token de acceso dura 30 minutos y vive solo en memoria del navegador; el token de renovación dura 7 días, viaja en una cookie `httpOnly`, se guarda en la base de datos solo como hash SHA-256 y se rota en cada uso (el anterior queda revocado). Cerrar sesión revoca el token y borra la cookie.
+- **Bloqueo:** 5 contraseñas incorrectas seguidas desactivan la cuenta (`activo = FALSE`); un login exitoso reinicia el contador.
+- **Límite por IP:** máximo 10 intentos de login por minuto.
+
+**Endpoints:** `POST /api/v1/auth/login`, `POST /api/v1/auth/refresh`, `POST /api/v1/auth/logout`  
+**Tablas:** `usuarios` (`intentos_fallidos`, `activo`), `refresh_tokens`
+
+---
+
 ## 2. Requisitos No Funcionales
 
 ### RNF-SEG — Seguridad
@@ -486,14 +561,29 @@ El sistema debe registrar automáticamente un log de auditoría de las acciones 
 
 **Implementación:**
 ```python
-from passlib.context import CryptContext
-pwd_context = CryptContext(schemes=["bcrypt"], deprecated="auto", bcrypt__rounds=12)
+import bcrypt
+from starlette.concurrency import run_in_threadpool
 
-def hash_password(password: str) -> str:
-    return pwd_context.hash(password)
+def verify_password(plain_password: str, hashed_password: str) -> bool:
+    try:
+        return bcrypt.checkpw(
+            plain_password.encode("utf-8"),
+            hashed_password.encode("utf-8"),
+        )
+    except Exception:
+        return False
 
-def verify_password(plain: str, hashed: str) -> bool:
-    return pwd_context.verify(plain, hashed)
+def get_password_hash(password: str) -> str:
+    return bcrypt.hashpw(
+        password.encode("utf-8"),
+        bcrypt.gensalt(),
+    ).decode("utf-8")
+
+async def verify_password_async(plain_password: str, hashed_password: str) -> bool:
+    return await run_in_threadpool(verify_password, plain_password, hashed_password)
+
+async def get_password_hash_async(password: str) -> str:
+    return await run_in_threadpool(get_password_hash, password)
 ```
 
 **Verificación:** Inspección del hash almacenado en BD; debe comenzar con `$2b$12$`.
@@ -502,7 +592,7 @@ def verify_password(plain: str, hashed: str) -> bool:
 
 #### RNF-SEG-02: Tokens JWT con Expiración y Firma HS256
 
-**Descripción:** Los tokens de autenticación deben ser JWT firmados con HS256 usando una clave secreta de mínimo 256 bits. Los tokens expiran en 8 horas y no son renovables automáticamente (el usuario debe re-autenticarse).
+**Descripción:** Los tokens de autenticación deben ser JWT firmados con HS256 usando una clave secreta de mínimo 256 bits. El *access token* expira en **30 minutos** (`ACCESS_TOKEN_EXPIRE_MINUTES = 30`) y la sesión se renueva automáticamente sin obligar al usuario a re-autenticarse manualmente mediante un *refresh token* opaco de **7 días** (`REFRESH_TOKEN_EXPIRE_DAYS = 7`) a través del endpoint `POST /auth/refresh` (`/api/v1/auth/refresh`). El *refresh token* se almacena de forma segura en una cookie `httpOnly` (`refresh_token`, `path="/api/v1/auth"`, `samesite="lax"`, `secure=not settings.DEBUG`), se persiste en la tabla `refresh_tokens` únicamente como hash SHA-256 y rota en cada uso (revocando el token anterior con `revoked = True` antes de emitir el nuevo).
 
 **Claims del JWT:**
 ```json
@@ -543,7 +633,7 @@ def require_admin(current_user = Depends(get_current_user)):
 | `POST /auth/login` | ✅ | ✅ |
 | `GET /usuarios` | ✅ | ❌ |
 | `POST /usuarios` | ✅ | ❌ |
-| `GET /proveedores` | ✅ | ❌ |
+| `GET /proveedores` | ✅ | ✅ |
 | `POST /proveedores` | ✅ | ❌ |
 | `GET /pedidos` | ✅ | ✅ |
 | `POST /pedidos` | ✅ | ❌ |
@@ -557,9 +647,13 @@ def require_admin(current_user = Depends(get_current_user)):
 
 ### RNF-BD — Base de Datos y Transacciones
 
-#### RNF-BD-01: PostgreSQL 16 como Motor Único
+#### RNF-BD-01: PostgreSQL 16 como Motor Único en Entornos de Ejecución
 
-**Descripción:** El único motor de base de datos permitido es PostgreSQL 16 (`postgres:16-alpine`). No se permite SQLite, MySQL u otro motor en ningún entorno.
+**Descripción:** El único motor de base de datos permitido en **desarrollo, staging y producción** es PostgreSQL 16 (`postgres:16-alpine`). No se permite SQLite, MySQL u otro motor en ninguno de esos entornos.
+
+**Excepción intencional en pruebas automatizadas:** La suite de pruebas unitarias y de API del backend (`backend/tests/conftest.py`, mediante `aiosqlite`) utiliza **SQLite exclusivamente como base de datos efímera en memoria** para ejecutar tests rápidos sin depender de un contenedor PostgreSQL.
+
+**Riesgo conocido de la excepción:** El comportamiento de SQLite puede diferir del de PostgreSQL real (no soporta `CALL` a Stored Procedures, bloqueos `FOR UPDATE` ni la misma semántica de tipos y errores — como ya ocurrió en el Issue `#96`, donde una operación devolvía `500` en producción en lugar de `422`). Por esta razón, toda lógica dependiente de PostgreSQL o de los Stored Procedures debe verificarse también contra PostgreSQL real (`db-test` / pruebas de integración).
 
 **Justificación:** Se requieren características exclusivas de PostgreSQL para la implementación:
 - Stored Procedures con `LANGUAGE plpgsql` y `FOR UPDATE` (bloqueo pesimista).
@@ -776,21 +870,28 @@ settings = Settings()
 
 | Requisito Funcional | Historia de Usuario | Módulo | Sprint |
 |---------------------|---------------------|--------|--------|
-| RF01 | HU01 — Login seguro | M0 | Sprint 1 |
-| RF02 | HU02 — Gestión de usuarios | M0 | Sprint 1 |
-| RF03 | HU03 — Registro de proveedor | M1 | Sprint 1 |
+| RF01 | HU01 — Login seguro · HU29 — Cambiar mi contraseña *(pendiente)* | M0 | Sprint 1 · Sprint 7 |
+| RF02 | HU02 — Gestión de usuarios · HU24 — Editar, buscar y filtrar cuentas · HU26 — Primer administrador en producción · HU29 — Cambiar mi contraseña *(pendiente)* | M0 | Sprint 1 · 5 · 6 · 7 |
+| RF03 | HU03 — Registro de proveedor · HU22 — Editar proveedor | M1 | Sprint 1 · 5 |
 | RF04 | HU04 — Búsqueda de proveedores | M1 | Sprint 3 |
-| RF05 | HU07 — Registro de pedido | M2 | Sprint 2 |
-| RF06 | HU10 — Control de estados | M2 | Sprint 2 |
+| RF05 | HU07 — Registro de pedido · HU23 — Buscar y filtrar pedidos | M2 | Sprint 2 · 5 |
+| RF06 | HU10 — Control de estados · HU23 — Buscar y filtrar pedidos | M2 | Sprint 2 · 5 |
 | RF07 | HU11 — Cálculo de receta | M2 | Sprint 2 |
 | RF08 | HU08 — Descuento automático SP | M2 | Sprint 3 |
 | RF09 | HU05 — Ver inventario | M3 | Sprint 3 |
-| RF10 | HU09 — Ajustes de inventario | M3 | Sprint 3 |
+| RF10 | HU09 — Ajustes de inventario · HU25 — Consultar y filtrar ajustes | M3 | Sprint 3 · 5 |
 | RF11 | HU13 — Alertas de stock | M3 | Sprint 3 |
 | RF12 | HU06 — Reportes operativos | Transversal | Sprint 4 |
 | RF13 | HU12 — Historial de movimientos | M3 | Sprint 4 |
 | RF14 | HU14 — Dashboard KPIs | Transversal | Sprint 1 |
 | RF15 | HU15 — Auditoría de acciones | M0 | Sprint 4 |
+| RF16 | HU16 — Registrar compra e ingresar stock · HU17 — Consultar compras | M3 | Sprint 5 |
+| RF17 | HU18 — Gestionar materias primas | M3 | Sprint 5 |
+| RF18 | HU19 — Administrar recetas BOM · HU28 — Nueva receta desde la interfaz *(pendiente)* | M2 | Sprint 5 · 7 |
+| RF19 | HU20 — Mantener y cerrar sesión · HU21 — Bloqueo de cuenta | M0 | Sprint 5 |
+| RNF-CONT-02 | HU26 — Primer administrador en producción · HU27 — Arranque seguro y estado del sistema | Operación | Sprint 6 |
+| RNF-SEG-02 | HU27 — Arranque seguro y estado del sistema · HU30 — Publicar con HTTPS *(pendiente)* | Operación | Sprint 6 · 7 |
+| RNF-BD-03 | HU27 — Migraciones automáticas al arrancar | Operación | Sprint 6 |
 
 ---
 

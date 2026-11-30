@@ -31,6 +31,123 @@ const MOVEMENT_TYPE_CONFIG = {
   DEVOLUCION_CANCELACION: { label: 'Devolución Cancelación', icon: '↩️', color: '#fbbf24', bg: 'rgba(251, 191, 36, 0.12)', border: 'rgba(251, 191, 36, 0.3)' },
 };
 
+const ITEMS_PER_PAGE = 10;
+
+function getPageNumbers(currentPage, totalPages) {
+  if (totalPages <= 7) {
+    return Array.from({ length: totalPages }, (_, i) => i + 1);
+  }
+  const pages = [1];
+  const start = Math.max(2, currentPage - 1);
+  const end = Math.min(totalPages - 1, currentPage + 1);
+
+  if (start > 2) pages.push('...');
+  for (let i = start; i <= end; i += 1) pages.push(i);
+  if (end < totalPages - 1) pages.push('...');
+  pages.push(totalPages);
+  return pages;
+}
+
+function PaginationBar({ currentPage, totalItems, itemsPerPage, onPageChange, itemLabel }) {
+  if (totalItems <= 0) return null;
+
+  const totalPages = Math.max(1, Math.ceil(totalItems / itemsPerPage));
+  const safePage = Math.min(currentPage, totalPages);
+  const startIndex = (safePage - 1) * itemsPerPage;
+  const endIndex = Math.min(startIndex + itemsPerPage, totalItems);
+  const pageNumbers = getPageNumbers(safePage, totalPages);
+
+  return (
+    <div style={{
+      padding: '0.85rem 1.25rem',
+      borderTop: '1px solid #1f2937',
+      display: 'flex',
+      justifyContent: 'space-between',
+      alignItems: 'center',
+      flexWrap: 'wrap',
+      gap: '0.75rem',
+      fontSize: '0.8rem',
+      color: '#64748b',
+    }}>
+      <span>
+        Mostrando {startIndex + 1}–{endIndex} de {totalItems} {itemLabel}
+      </span>
+
+      <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem', flexWrap: 'wrap' }}>
+        <button
+          type="button"
+          onClick={() => onPageChange(Math.max(1, safePage - 1))}
+          disabled={safePage === 1}
+          style={{
+            padding: '0.35rem 0.75rem',
+            borderRadius: '7px',
+            border: '1px solid #334155',
+            backgroundColor: '#0f172a',
+            color: safePage === 1 ? '#475569' : '#e2e8f0',
+            fontSize: '0.78rem',
+            fontWeight: '600',
+            cursor: safePage === 1 ? 'not-allowed' : 'pointer',
+            opacity: safePage === 1 ? 0.5 : 1,
+            transition: 'all 0.15s ease',
+          }}
+        >
+          ← Anterior
+        </button>
+
+        {pageNumbers.map((page, idx) => (
+          page === '...' ? (
+            <span key={`ellipsis-${idx}`} style={{ padding: '0 0.25rem', color: '#475569' }}>
+              …
+            </span>
+          ) : (
+            <button
+              key={page}
+              type="button"
+              aria-label={`Página ${page}`}
+              aria-current={page === safePage ? 'page' : undefined}
+              onClick={() => onPageChange(page)}
+              style={{
+                minWidth: '32px',
+                padding: '0.35rem 0.55rem',
+                borderRadius: '7px',
+                border: `1px solid ${page === safePage ? 'rgba(56,189,248,0.5)' : '#334155'}`,
+                backgroundColor: page === safePage ? 'rgba(56,189,248,0.15)' : '#0f172a',
+                color: page === safePage ? '#38bdf8' : '#94a3b8',
+                fontSize: '0.78rem',
+                fontWeight: page === safePage ? '700' : '500',
+                cursor: 'pointer',
+                transition: 'all 0.15s ease',
+              }}
+            >
+              {page}
+            </button>
+          )
+        ))}
+
+        <button
+          type="button"
+          onClick={() => onPageChange(Math.min(totalPages, safePage + 1))}
+          disabled={safePage === totalPages}
+          style={{
+            padding: '0.35rem 0.75rem',
+            borderRadius: '7px',
+            border: '1px solid #334155',
+            backgroundColor: '#0f172a',
+            color: safePage === totalPages ? '#475569' : '#e2e8f0',
+            fontSize: '0.78rem',
+            fontWeight: '600',
+            cursor: safePage === totalPages ? 'not-allowed' : 'pointer',
+            opacity: safePage === totalPages ? 0.5 : 1,
+            transition: 'all 0.15s ease',
+          }}
+        >
+          Siguiente →
+        </button>
+      </div>
+    </div>
+  );
+}
+
 export function DashboardPage() {
   const { user, isAdmin } = useAuth();
 
@@ -115,7 +232,7 @@ export function DashboardPage() {
     try {
       const data = await dashboardApi.getStockMovements({
         page: movementsPage,
-        limit: 20,
+        limit: ITEMS_PER_PAGE,
         tipo_movimiento: movementTypeFilter !== 'TODOS' ? movementTypeFilter : undefined,
       });
       setMovements(data.items || []);
@@ -134,7 +251,7 @@ export function DashboardPage() {
     try {
       const data = await dashboardApi.getAuditLogs({
         page: auditPage,
-        limit: 20,
+        limit: ITEMS_PER_PAGE,
         entidad: entityFilter !== 'TODAS' ? entityFilter : undefined,
       });
       setAuditLogs(data.items || []);
@@ -233,9 +350,9 @@ export function DashboardPage() {
               fontWeight: '700',
               padding: '0.25rem 0.65rem',
               borderRadius: '9999px',
-              backgroundColor: isAdmin ? 'rgba(168, 85, 247, 0.2)' : 'rgba(16, 185, 129, 0.2)',
-              color: isAdmin ? '#c084fc' : '#34d399',
-              border: isAdmin ? '1px solid rgba(168, 85, 247, 0.4)' : '1px solid rgba(16, 185, 129, 0.4)',
+              backgroundColor: isAdmin ? 'rgba(59, 130, 246, 0.12)' : 'rgba(100, 116, 139, 0.16)',
+              color: isAdmin ? '#93c5fd' : '#94a3b8',
+              border: isAdmin ? '1px solid rgba(59, 130, 246, 0.25)' : '1px solid rgba(148, 163, 184, 0.25)',
             }}>
               {user?.rol || (isAdmin ? 'ADMINISTRADOR' : 'OPERARIO')}
             </span>
@@ -614,30 +731,32 @@ export function DashboardPage() {
                 <option value="DEVOLUCION_CANCELACION">Devoluciones</option>
               </select>
 
-              <button
-                id="btn-export-kardex-csv"
-                onClick={handleExportKardexCsv}
-                disabled={exportingKardexCsv}
-                style={{
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  gap: '0.35rem',
-                  padding: '0.4rem 0.85rem',
-                  backgroundColor: '#2563eb',
-                  color: '#ffffff',
-                  border: 'none',
-                  borderRadius: '6px',
-                  fontSize: '0.8rem',
-                  fontWeight: '600',
-                  cursor: exportingKardexCsv ? 'wait' : 'pointer',
-                  transition: 'background-color 0.15s ease',
-                }}
-                onMouseEnter={(e) => { if (!exportingKardexCsv) e.currentTarget.style.backgroundColor = '#1d4ed8'; }}
-                onMouseLeave={(e) => { if (!exportingKardexCsv) e.currentTarget.style.backgroundColor = '#2563eb'; }}
-              >
-                <span>📥</span>
-                <span>{exportingKardexCsv ? 'Descargando...' : 'Exportar Kardex CSV'}</span>
-              </button>
+              {isAdmin && (
+                <button
+                  id="btn-export-kardex-csv"
+                  onClick={handleExportKardexCsv}
+                  disabled={exportingKardexCsv}
+                  style={{
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: '0.35rem',
+                    padding: '0.4rem 0.85rem',
+                    backgroundColor: '#2563eb',
+                    color: '#ffffff',
+                    border: 'none',
+                    borderRadius: '6px',
+                    fontSize: '0.8rem',
+                    fontWeight: '600',
+                    cursor: exportingKardexCsv ? 'wait' : 'pointer',
+                    transition: 'background-color 0.15s ease',
+                  }}
+                  onMouseEnter={(e) => { if (!exportingKardexCsv) e.currentTarget.style.backgroundColor = '#1d4ed8'; }}
+                  onMouseLeave={(e) => { if (!exportingKardexCsv) e.currentTarget.style.backgroundColor = '#2563eb'; }}
+                >
+                  <span>📥</span>
+                  <span>{exportingKardexCsv ? 'Descargando...' : 'Exportar Kardex CSV'}</span>
+                </button>
+              )}
             </div>
           ) : (
             <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', flexWrap: 'wrap' }}>
@@ -764,6 +883,16 @@ export function DashboardPage() {
                 </table>
               </div>
             )}
+
+            {!loadingMovements && (
+              <PaginationBar
+                currentPage={movementsPage}
+                totalItems={totalMovements}
+                itemsPerPage={ITEMS_PER_PAGE}
+                onPageChange={setMovementsPage}
+                itemLabel="movimientos"
+              />
+            )}
           </div>
         )}
 
@@ -842,6 +971,16 @@ export function DashboardPage() {
                   </tbody>
                 </table>
               </div>
+            )}
+
+            {!loadingAudit && (
+              <PaginationBar
+                currentPage={auditPage}
+                totalItems={totalAuditLogs}
+                itemsPerPage={ITEMS_PER_PAGE}
+                onPageChange={setAuditPage}
+                itemLabel="registros"
+              />
             )}
           </div>
         )}

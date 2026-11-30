@@ -76,6 +76,8 @@ function Toast({ message, type = 'success', onClose }) {
 
 /* ─── Componente Principal ───────────────────────────────────────────────── */
 
+const ITEMS_PER_PAGE = 10;
+
 export function PurchasesPage() {
   const { isAdmin } = useAuth();
 
@@ -84,7 +86,7 @@ export function PurchasesPage() {
   const [total, setTotal] = useState(0);
   const [loading, setLoading] = useState(false);
   const [page, setPage] = useState(1);
-  const [limit] = useState(25);
+  const [limit] = useState(100);
 
   // Filtros
   const [proveedorFilter, setProveedorFilter] = useState('');
@@ -118,7 +120,7 @@ export function PurchasesPage() {
     setLoading(true);
     try {
       const data = await purchasesApi.getPurchases({
-        page,
+        page: 1,
         limit,
         proveedor_id: proveedorFilter || undefined,
         codigo_compra: codigoFilter || undefined,
@@ -137,11 +139,21 @@ export function PurchasesPage() {
     } finally {
       setLoading(false);
     }
-  }, [page, limit, proveedorFilter, codigoFilter, fechaDesde, fechaHasta]);
+  }, [limit, proveedorFilter, codigoFilter, fechaDesde, fechaHasta]);
 
   useEffect(() => {
     fetchPurchases();
   }, [fetchPurchases]);
+
+  useEffect(() => {
+    setPage(1);
+  }, [proveedorFilter, codigoFilter, fechaDesde, fechaHasta]);
+
+  // Paginación (10 compras por página)
+  const totalPages = Math.max(1, Math.ceil(purchases.length / ITEMS_PER_PAGE));
+  const safePage = Math.min(page, totalPages);
+  const startIndex = (safePage - 1) * ITEMS_PER_PAGE;
+  const paginatedPurchases = purchases.slice(startIndex, startIndex + ITEMS_PER_PAGE);
 
   // Métricas para KPI cards
   const totalAmount = (purchases || []).reduce((acc, p) => acc + (parseFloat(p?.total) || 0), 0);
@@ -511,7 +523,7 @@ export function PurchasesPage() {
                 </tr>
               </thead>
               <tbody>
-                {purchases.map((p) => {
+                {paginatedPurchases.map((p) => {
                   const dateStr = p.created_at ? new Date(p.created_at).toLocaleDateString() : '—';
                   const itemsSummary = p.items && p.items.length > 0
                     ? p.items.map((it) => `${it.material_nombre || `Mat #${it.material_id}`} (${it.cantidad})`).join(', ')
@@ -575,8 +587,12 @@ export function PurchasesPage() {
                       )}
 
                       {/* Registrado Por */}
+                      {/* ¿Qué? Usa los campos que de verdad envía el backend (PurchaseResponse).
+                          ¿Para qué? Antes leía usuario_nombre/usuario_id, que no existen, y cada
+                          fila mostraba "Usuario #undefined" (hallazgo bootcamp semana 4).
+                          ¿Impacto? La tabla muestra el nombre de quien registró la compra. */}
                       <td style={{ padding: '0.85rem 1.25rem', fontSize: '0.8rem', color: '#94a3b8', whiteSpace: 'nowrap' }}>
-                        👤 {p.usuario_nombre || `Usuario #${p.usuario_id}`}
+                        👤 {p.registrado_por_nombre || `Usuario #${p.registrado_por}`}
                       </td>
 
                       {/* Botón Ver Detalle */}
@@ -618,6 +634,95 @@ export function PurchasesPage() {
           </div>
         )}
       </div>
+
+      {/* Footer de paginación */}
+      {!loading && purchases.length > 0 && (
+        <div style={{
+          marginTop: '-0.75rem',
+          display: 'flex',
+          justifyContent: 'space-between',
+          alignItems: 'center',
+          flexWrap: 'wrap',
+          gap: '0.75rem',
+          fontSize: '0.8rem',
+          color: '#64748b',
+        }}>
+          <span>
+            Mostrando {startIndex + 1}–{Math.min(startIndex + ITEMS_PER_PAGE, purchases.length)} de {purchases.length} compras
+          </span>
+
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem', flexWrap: 'wrap' }}>
+            <button
+              type="button"
+              id="btn-prev-purchases-page"
+              onClick={() => setPage((p) => Math.max(1, p - 1))}
+              disabled={safePage === 1}
+              style={{
+                padding: '0.35rem 0.75rem',
+                borderRadius: '7px',
+                border: '1px solid #334155',
+                backgroundColor: '#111827',
+                color: safePage === 1 ? '#475569' : '#e2e8f0',
+                fontSize: '0.78rem',
+                fontWeight: '600',
+                cursor: safePage === 1 ? 'not-allowed' : 'pointer',
+                opacity: safePage === 1 ? 0.5 : 1,
+                transition: 'all 0.15s ease',
+              }}
+            >
+              ← Anterior
+            </button>
+
+            {Array.from({ length: totalPages }, (_, i) => i + 1).map((pageNum) => {
+              const active = pageNum === safePage;
+              return (
+                <button
+                  key={pageNum}
+                  type="button"
+                  aria-label={`Página ${pageNum}`}
+                  aria-current={active ? 'page' : undefined}
+                  onClick={() => setPage(pageNum)}
+                  style={{
+                    minWidth: '32px',
+                    padding: '0.35rem 0.55rem',
+                    borderRadius: '7px',
+                    border: `1px solid ${active ? 'rgba(56,189,248,0.5)' : '#334155'}`,
+                    backgroundColor: active ? 'rgba(56,189,248,0.15)' : '#111827',
+                    color: active ? '#38bdf8' : '#94a3b8',
+                    fontSize: '0.78rem',
+                    fontWeight: active ? '700' : '500',
+                    cursor: 'pointer',
+                    transition: 'all 0.15s ease',
+                  }}
+                >
+                  {pageNum}
+                </button>
+              );
+            })}
+
+            <button
+              type="button"
+              id="btn-next-purchases-page"
+              onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+              disabled={safePage === totalPages}
+              style={{
+                padding: '0.35rem 0.75rem',
+                borderRadius: '7px',
+                border: '1px solid #334155',
+                backgroundColor: '#111827',
+                color: safePage === totalPages ? '#475569' : '#e2e8f0',
+                fontSize: '0.78rem',
+                fontWeight: '600',
+                cursor: safePage === totalPages ? 'not-allowed' : 'pointer',
+                opacity: safePage === totalPages ? 0.5 : 1,
+                transition: 'all 0.15s ease',
+              }}
+            >
+              Siguiente →
+            </button>
+          </div>
+        </div>
+      )}
 
       {/* Modal: Registrar Compra */}
       <PurchaseModal

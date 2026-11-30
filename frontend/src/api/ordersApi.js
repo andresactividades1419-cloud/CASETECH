@@ -5,6 +5,7 @@
  */
 
 import apiClient from './client';
+import { getLocalToday } from '../utils/dateUtils';
 import downloadCsvResponse from '../utils/downloadCsv';
 
 export const ordersApi = {
@@ -24,7 +25,7 @@ export const ordersApi = {
     if (params.fecha_inicio) queryParams.fecha_inicio = params.fecha_inicio;
     if (params.fecha_fin) queryParams.fecha_fin = params.fecha_fin;
 
-    const response = await apiClient.get('/orders', { params: queryParams });
+    const response = await apiClient.get('/orders/', { params: queryParams });
     return response.data;
   },
 
@@ -49,7 +50,7 @@ export const ordersApi = {
       fecha_entrega_estimada: data.fecha_entrega_estimada,
       observaciones: data.observaciones?.trim() || null,
     };
-    const response = await apiClient.post('/orders', payload);
+    const response = await apiClient.post('/orders/', payload);
     return response.data;
   },
 
@@ -90,7 +91,7 @@ export const ordersApi = {
 
     downloadCsvResponse(
       response,
-      `pedidos_casetech_${new Date().toISOString().slice(0, 10).replace(/-/g, '')}.csv`
+      `pedidos_casetech_${getLocalToday().replace(/-/g, '')}.csv`
     );
     return true;
   },

@@ -15,7 +15,7 @@
  */
 
 import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
-import apiClient, { authEvents } from '../api/client';
+import apiClient, { authEvents, refreshAccessToken } from '../api/client';
 import { setToken as setStoredToken, clearToken } from '../api/tokenStore';
 
 const AuthContext = createContext(null);
@@ -59,9 +59,12 @@ export function AuthProvider({ children }) {
   useEffect(() => {
     async function restoreSession() {
       try {
-        const refreshResponse = await apiClient.post('/auth/refresh');
-        const newToken = refreshResponse.data.access_token;
-        setStoredToken(newToken);
+        // ¿Qué? Renueva la sesión con la promesa COMPARTIDA de client.js (ya guarda el token).
+        // ¿Para qué? React StrictMode ejecuta este efecto dos veces en desarrollo: con la
+        //   promesa compartida sale UN solo /auth/refresh y las dos ejecuciones lo esperan.
+        // ¿Impacto? Antes salían dos con la misma cookie; como el backend rota el token,
+        //   el segundo podía recibir 401 y cerrar la sesión (hallazgo E2E, semana 7).
+        const newToken = await refreshAccessToken();
 
         const meResponse = await apiClient.get('/auth/me');
         const jwtPayload = parseJwt(newToken);

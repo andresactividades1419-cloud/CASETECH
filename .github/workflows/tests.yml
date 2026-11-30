@@ -1,0 +1,327 @@
+name: CI Pipeline - CASETECH ERP
+
+on:
+  push:
+    branches:
+      - main
+      - develop
+  pull_request:
+    branches:
+      - main
+      - develop
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  # ============================================================
+  # Job 1: Backend CI (PostgreSQL 16 Alpine + UV + Python 3.11)
+  # ============================================================
+  backend:
+    name: Backend CI (Lint, Typecheck, Audit, Tests)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend
+
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: casetech
+          POSTGRES_PASSWORD: testpassword123
+          POSTGRES_DB: casetech_test_db
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+
+    env:
+      DATABASE_URL: postgresql+asyncpg://casetech:testpassword123@localhost:5432/casetech_test_db
+      JWT_SECRET: super-secret-test-key-minimum-32-bytes-long-for-testing-ci-12345
+      JWT_ALGORITHM: HS256
+      POSTGRES_PASSWORD: testpassword123
+      ADMIN_INITIAL_PASSWORD: Admin1234Test
+      OPERARIO_INITIAL_PASSWORD: Operario1234Test
+      ENVIRONMENT: test
+      DEBUG: "False"
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install Astral UV
+        uses: astral-sh/setup-uv@v4
+        with:
+          version: "0.12.10"
+          enable-cache: true
+          cache-dependency-glob: "backend/pyproject.toml"
+
+      - name: Set up Python 3.11
+        run: uv python pin 3.11
+
+      - name: Install dependencies with UV
+        run: uv sync --dev
+
+      - name: Run Ruff Linter & Formatter Check
+        run: uv run ruff check .
+
+      - name: Run MyPy Static Type Checker
+        run: uv run mypy app/
+
+      - name: Security Audit (pip-audit)
+        run: |
+          uv export --no-dev --no-emit-project --format requirements-txt > req.txt
+          uv run pip-audit -r req.txt --desc || echo "pip-audit completed with non-critical warnings"
+
+      # ¿Qué? Pytest mide la cobertura, la deja también en XML y HTML y falla si baja de fail_under.
+      # ¿Para qué? Poder abrir el reporte HTML y ver QUÉ líneas y ramas faltan (semana 8).
+      # ¿Impacto? Sin los reportes, solo se vería el número final.
+      - name: Run Pytest Integration Suite (coverage, fail_under en pyproject.toml)
+        run: uv run pytest -v tests/ --cov-report=xml --cov-report=html
+
+      - name: Subir reporte de cobertura del backend
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: cobertura-backend
+          path: |
+            backend/coverage.xml
+            backend/htmlcov
+          if-no-files-found: warn
+          retention-days: 14
+
+      - name: Build check (compila todo el paquete app)
+        run: uv run python -m compileall -q app
+
+  # ============================================================
+  # Job 2: Frontend CI (Node 20 + PNPM + React 18 + Vitest)
+  # ============================================================
+  frontend:
+    name: Frontend CI (Lint, Security Audit, Vitest, Build)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup PNPM
+        uses: pnpm/action-setup@v3
+        with:
+          version: "9.1.0"
+
+      - name: Setup Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: "pnpm"
+          cache-dependency-path: "frontend/pnpm-lock.yaml"
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Run ESLint
+        run: pnpm run lint
+
+      - name: Security Audit (pnpm audit)
+        run: pnpm audit --audit-level=high || echo "pnpm audit completed with non-critical warnings"
+
+      - name: Run Unit & Component Tests (Vitest + coverage thresholds en vite.config.js)
+        run: pnpm run test:run
+
+      - name: Subir reporte de cobertura del frontend
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: cobertura-frontend
+          path: frontend/coverage
+          if-no-files-found: warn
+          retention-days: 14
+
+      - name: Run Production Bundle Build
+        run: pnpm run build
+
+  # ============================================================
+  # Job 3: Integración con PostgreSQL REAL (semana 8 — dueño: Oscar)
+  # ============================================================
+  # ¿Qué? Corre backend/tests/integration contra una PostgreSQL 16 de verdad (servicio del job).
+  # ¿Para qué? Esos tests prueban lo que SQLite no ve (Stored Procedures, tipos, restricciones).
+  #            Antes se SALTABAN en el CI (23 skipped): nadie se enteraba si se rompían.
+  # ¿Impacto? Si una migración o un SP se rompe, este job se pone rojo. Si algún test
+  #           se salta, el job también falla (regla "cero skipped").
+  integracion:
+    name: Integration CI (PostgreSQL real, 0 skipped)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: backend
+
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: casetech_test
+          POSTGRES_PASSWORD: casetech_test
+          # El nombre DEBE terminar en _test: los tests se niegan a correr contra otra BD.
+          POSTGRES_DB: casetech_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U casetech_test -d casetech_test"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+
+    env:
+      # La BD de pruebas llega SOLO por esta variable (nunca escrita en un test).
+      TEST_DATABASE_URL: postgresql+asyncpg://casetech_test:casetech_test@localhost:5432/casetech_test
+      # DATABASE_URL debe existir (la app la lee al importar) y ser DISTINTA de la de pruebas.
+      DATABASE_URL: postgresql+asyncpg://casetech_test:casetech_test@localhost:5432/casetech_nunca_se_usa
+      JWT_SECRET: super-secret-test-key-minimum-32-bytes-long-for-testing-ci-12345
+      JWT_ALGORITHM: HS256
+      POSTGRES_PASSWORD: casetech_test
+      ADMIN_INITIAL_PASSWORD: Admin1234Test
+      OPERARIO_INITIAL_PASSWORD: Operario1234Test
+      ENVIRONMENT: test
+      DEBUG: "False"
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install Astral UV
+        uses: astral-sh/setup-uv@v4
+        with:
+          version: "0.12.10"
+          enable-cache: true
+          cache-dependency-glob: "backend/pyproject.toml"
+
+      - name: Set up Python 3.11
+        run: uv python pin 3.11
+
+      - name: Install dependencies with UV
+        run: uv sync --dev
+
+      # -o addopts="": sin la cobertura automática, porque este job solo corre una parte
+      # de los tests y el umbral (fail_under) se mide en el job del backend.
+      # shell: bash activa "pipefail": sin eso, el "| tee" esconde el fallo de pytest
+      # (el paso quedaría verde aunque fallaran tests).
+      - name: Run Pytest contra PostgreSQL real
+        shell: bash
+        run: uv run pytest tests/integration -v -rs -o addopts="" | tee integracion.log
+
+      - name: Verificar que NINGÚN test se saltó
+        run: |
+          if grep -Eq "[0-9]+ skipped" integracion.log; then
+            echo "::error::Hay tests de integración saltados (skipped). Deben correr todos."
+            exit 1
+          fi
+          echo "Cero tests saltados."
+
+      - name: Subir registro de la corrida
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: registro-integracion
+          path: backend/integracion.log
+          if-no-files-found: warn
+          retention-days: 14
+
+  # ============================================================
+  # Job 4: E2E con Playwright (semana 8 — dueño: Andrés)
+  # ============================================================
+  # ¿Qué? Levanta BD de pruebas + backend-e2e + frontend-e2e con docker compose y corre Playwright.
+  # ¿Para qué? Probar la app completa en un navegador real en cada PR, no solo en el computador de alguien.
+  # ¿Impacto? Si un flujo de usuario se rompe (login, pedidos, compras...), este job se pone rojo
+  #           y deja el reporte HTML de Playwright para ver qué pasó.
+  e2e:
+    name: E2E CI (Playwright)
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+
+    env:
+      # docker-compose.yml exige estas variables; aquí son valores desechables de CI.
+      POSTGRES_PASSWORD: ci-postgres-password-123
+      JWT_SECRET: super-secret-test-key-minimum-32-bytes-long-for-testing-ci-12345
+      E2E_ADMIN_PASSWORD: E2e-Admin-Prueba-2026
+      E2E_OPERARIO_PASSWORD: E2e-Operario-Prueba-2026
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Levantar BD de pruebas, backend-e2e y frontend-e2e
+        run: docker compose up -d --build --wait --wait-timeout 600 db-test backend-e2e frontend-e2e
+
+      - name: Setup PNPM
+        uses: pnpm/action-setup@v3
+        with:
+          version: "9.1.0"
+
+      - name: Setup Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: "pnpm"
+          cache-dependency-path: "e2e/pnpm-lock.yaml"
+
+      - name: Instalar dependencias de E2E y el navegador
+        working-directory: e2e
+        run: |
+          pnpm install --frozen-lockfile
+          pnpm exec playwright install --with-deps chromium
+
+      - name: Correr Playwright
+        working-directory: e2e
+        run: pnpm test
+
+      - name: Subir reporte de Playwright
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: reporte-playwright
+          path: |
+            e2e/playwright-report
+            e2e/test-results
+          if-no-files-found: ignore
+          retention-days: 14
+
+      - name: Registros de los contenedores (solo si algo falló)
+        if: failure()
+        run: docker compose logs --no-color --tail=200 db-test backend-e2e frontend-e2e
+
+      - name: Apagar contenedores
+        if: always()
+        run: docker compose stop frontend-e2e backend-e2e db-test
+
+  # ============================================================
+  # Job 5: Evidencia individual (commits de test por autor)
+  # ============================================================
+  evidencia-individual:
+    name: Evidencia individual (commits de test)
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository (historial completo)
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Commits de test por autor desde el lunes
+        run: |
+          {
+            echo "## Commits de test por autor (desde el lunes)"
+            echo ""
+            echo '```'
+            git shortlog -sn --since="last Monday" HEAD -- '*tests/*' '*.test.*' '*e2e/*'
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+          git shortlog -sn --since="last Monday" HEAD -- '*tests/*' '*.test.*' '*e2e/*'
+

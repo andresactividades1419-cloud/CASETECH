@@ -13,6 +13,9 @@ import React, { useEffect, useRef, useState } from 'react';
 import materialsApi from '../../api/materialsApi';
 import adjustmentsApi from '../../api/adjustmentsApi';
 import { primaryButtonStyle } from '../../styles/buttons';
+import { countWords } from '../../utils/validateOrderForm';
+
+const MAX_MOTIVO_WORDS = 200;
 
 const ADJUSTMENT_TYPES = [
   { value: 'MERMA', label: '📉 Merma / Desperdicio (Resta stock)', impact: 'Resta', color: '#f87171' },
@@ -131,12 +134,17 @@ export function AdjustmentModal({ isOpen, onClose, onSuccess, initialMaterialId 
 
     if (!form.motivo || form.motivo.trim().length < 10) {
       newErrors.motivo = 'La justificación del motivo debe tener al menos 10 caracteres.';
+    } else if (countWords(form.motivo) > MAX_MOTIVO_WORDS) {
+      newErrors.motivo = `La justificación no puede superar las ${MAX_MOTIVO_WORDS} palabras.`;
     }
 
     return newErrors;
   };
 
-  const isFormValid = Object.keys(getValidationErrors()).length === 0;
+  const validationErrors = getValidationErrors();
+  const isFormValid = Object.keys(validationErrors).length === 0;
+  const motivoWordCount = countWords(form.motivo);
+  const motivoError = errors.motivo || (motivoWordCount > MAX_MOTIVO_WORDS ? validationErrors.motivo : '');
 
   const validate = () => {
     const newErrors = getValidationErrors();
@@ -386,10 +394,11 @@ export function AdjustmentModal({ isOpen, onClose, onSuccess, initialMaterialId 
 
           {/* Motivo / Justificación */}
           <div>
-            <label style={LABEL_STYLE}>
+            <label htmlFor="am-motivo" style={LABEL_STYLE}>
               Justificación / Motivo del Ajuste <span style={{ color: '#f87171' }}>* (Mínimo 10 caracteres)</span>
             </label>
             <textarea
+              id="am-motivo"
               name="motivo"
               rows={3}
               value={form.motivo}
@@ -397,12 +406,23 @@ export function AdjustmentModal({ isOpen, onClose, onSuccess, initialMaterialId 
               placeholder="Describa el motivo técnico u operativo (ej: Rotura durante descarga de camión por parte del montacargas)."
               style={{
                 ...INPUT_STYLE,
-                borderColor: errors.motivo ? '#f87171' : '#334155',
+                borderColor: motivoError ? '#f87171' : '#334155',
                 resize: 'vertical',
                 minHeight: '75px',
               }}
             />
-            {errors.motivo && <div style={ERROR_STYLE}>{errors.motivo}</div>}
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: '0.25rem', gap: '0.5rem' }}>
+              <span style={{ ...ERROR_STYLE, marginTop: 0 }}>
+                {motivoError || ''}
+              </span>
+              <span style={{
+                fontSize: '0.75rem',
+                color: motivoWordCount > MAX_MOTIVO_WORDS ? '#f87171' : '#64748b',
+                marginLeft: 'auto',
+              }}>
+                {motivoWordCount} / {MAX_MOTIVO_WORDS} palabras
+              </span>
+            </div>
           </div>
 
           {/* Botones de acción */}

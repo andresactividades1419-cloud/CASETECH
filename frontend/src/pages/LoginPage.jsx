@@ -50,7 +50,16 @@ export function LoginPage() {
     } catch (err) {
       console.error('Error durante inicio de sesión:', err);
       if (err.response?.status === 401) {
-        setError('Credenciales inválidas. Verifique su correo y contraseña.');
+        // ¿Qué? La cuenta bloqueada (5 intentos fallidos) o desactivada también responde 401,
+        //       pero con un motivo distinto: ese motivo se muestra tal cual.
+        // ¿Para qué? Que la persona sepa que debe hablar con un administrador, en vez de
+        //       seguir probando su contraseña correcta (hallazgo E2E, bootcamp semana 7).
+        // ¿Impacto? Con contraseña incorrecta se sigue viendo el mensaje genérico.
+        const detalle = err.response?.data?.detail;
+        const cuentaNoDisponible = typeof detalle === 'string' && /bloquead|desactivad/i.test(detalle);
+        setError(
+          cuentaNoDisponible ? detalle : 'Credenciales inválidas. Verifique su correo y contraseña.',
+        );
       } else if (err.response?.status === 422) {
         setError('Formato de datos no procesable. Revise la información ingresada.');
       } else if (!err.response) {
@@ -145,7 +154,7 @@ export function LoginPage() {
 
             {/* Alerta de Error */}
             {error && (
-              <div style={{
+              <div role="alert" style={{
                 padding: '0.85rem 1rem',
                 backgroundColor: 'rgba(239, 68, 68, 0.12)',
                 border: '1px solid rgba(239, 68, 68, 0.3)',
@@ -197,6 +206,7 @@ export function LoginPage() {
                     required
                     autoFocus
                     placeholder="Correo electrónico (dominio de la empresa)"
+                    aria-label="Correo electrónico"
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
                     disabled={loading}
@@ -251,6 +261,7 @@ export function LoginPage() {
                     type={showPassword ? 'text' : 'password'}
                     required
                     placeholder="Contraseña"
+                    aria-label="Contraseña"
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
                     disabled={loading}

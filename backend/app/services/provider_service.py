@@ -8,6 +8,8 @@ Convenciones:
 - Las funciones son ``async`` para mantener compatibilidad con asyncpg.
 """
 
+import logging
+
 from fastapi import HTTPException, status
 from sqlalchemy import func, or_, select, text, update
 from sqlalchemy.exc import DBAPIError, IntegrityError
@@ -20,6 +22,8 @@ from app.schemas.provider import (
     ProviderRead,
     ProviderUpdate,
 )
+
+logger = logging.getLogger("casetech.providers")
 
 # ---------------------------------------------------------------------------
 # create_provider — HU02: Registro vía SP con validación de duplicidad
@@ -61,23 +65,25 @@ async def create_provider(
                 NULL
             )
         """)
+
+        # ¿Qué? Los campos opcionales vacíos se envían como NULL (None), no como "".
+        # ¿Para qué? Con "" el procedimiento guardaba contacto_email = '', que no es un
+        #   correo válido: ProviderRead fallaba al leerlo y el API respondía 500, tanto al
+        #   crear como al LISTAR proveedores (un solo proveedor sin correo rompía la página
+        #   de Proveedores y el formulario de Compras). Hallazgo E2E de la semana 7.
+        # ¿Impacto? Las columnas son nullable: un dato que no se dio queda NULL.
+        def opcional(valor: object) -> str | None:
+            return str(valor).strip() or None if valor else None
+
         await db.execute(
             query,
             {
                 "nit": str(provider_in.nit).strip(),
                 "nombre_empresa": str(provider_in.nombre_empresa).strip(),
-                "contacto_nombre": str(provider_in.contacto_nombre).strip()
-                if provider_in.contacto_nombre
-                else "",
-                "contacto_telefono": str(provider_in.contacto_telefono).strip()
-                if provider_in.contacto_telefono
-                else "",
-                "contacto_email": str(provider_in.contacto_email).strip()
-                if provider_in.contacto_email
-                else "",
-                "direccion": str(provider_in.direccion).strip()
-                if provider_in.direccion
-                else "",
+                "contacto_nombre": opcional(provider_in.contacto_nombre),
+                "contacto_telefono": opcional(provider_in.contacto_telefono),
+                "contacto_email": opcional(provider_in.contacto_email),
+                "direccion": opcional(provider_in.direccion),
                 "usuario_id": user_id,
             },
         )
@@ -93,7 +99,7 @@ async def create_provider(
                 detail=f"El NIT '{provider_in.nit}' ya está registrado en el sistema.",
             ) from exc
         raise HTTPException(
-            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
             detail="Error de integridad al registrar el proveedor.",
         ) from exc
 
@@ -116,13 +122,21 @@ async def create_provider(
         if "P0001" in orig_msg or "EXCEPTION" in orig_msg:
             clean_msg = orig_msg.split("\n")[0] if "\n" in orig_msg else orig_msg
             raise HTTPException(
-                status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+                status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
                 detail=f"Error de validación en la base de datos: {clean_msg}",
             ) from exc
 
+        # ¿Qué? Error de BD no previsto: se registra completo en el log y al
+        # cliente solo le llega un mensaje genérico.
+        # ¿Para qué? Antes el mensaje crudo de PostgreSQL (SQL, nombres de
+        # procedimientos y tablas) viajaba en la respuesta al navegador.
+        # ¿Impacto? Nadie fuera del servidor ve detalles internos de la BD;
+        # el error real sigue disponible en el log para investigarlo.
+        logger.exception("Error no controlado al ejecutar sp_crear_proveedor")
         raise HTTPException(
             status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail=f"Error al ejecutar el procedimiento almacenado: {exc.orig}",
+            detail="No se pudo registrar el proveedor por un error interno. "
+            "Intenta de nuevo; si el problema persiste, contacta al administrador.",
         ) from exc
 
     # Recuperar el proveedor recién creado para retornarlo serializado

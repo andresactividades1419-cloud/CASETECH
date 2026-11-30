@@ -3,6 +3,7 @@
  */
 
 import apiClient from './client';
+import { getLocalToday } from '../utils/dateUtils';
 import downloadCsvResponse from '../utils/downloadCsv';
 
 export const materialsApi = {
@@ -26,7 +27,7 @@ export const materialsApi = {
       queryParams.alerta_stock = params.alerta_stock;
     }
 
-    const response = await apiClient.get('/materials', { params: queryParams });
+    const response = await apiClient.get('/materials/', { params: queryParams });
     return response.data;
   },
 
@@ -50,7 +51,7 @@ export const materialsApi = {
       stock_actual: Number(data.stock_actual) || 0,
       stock_minimo: Number(data.stock_minimo) || 0,
     };
-    const response = await apiClient.post('/materials', payload);
+    const response = await apiClient.post('/materials/', payload);
     return response.data;
   },
 
@@ -96,7 +97,7 @@ export const materialsApi = {
 
     downloadCsvResponse(
       response,
-      `stock_actual_casetech_${new Date().toISOString().slice(0, 10).replace(/-/g, '')}.csv`
+      `stock_actual_casetech_${getLocalToday().replace(/-/g, '')}.csv`
     );
     return true;
   },

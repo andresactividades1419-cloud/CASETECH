@@ -14,10 +14,12 @@ import React, { useEffect, useRef, useState } from 'react';
 import productTypesApi from '../../api/productTypesApi';
 import ordersApi from '../../api/ordersApi';
 import { primaryButtonStyle } from '../../styles/buttons';
-
-/* ─── Helpers de estilo ─────────────────────────────────────────────────── */
-
-const today = () => new Date().toISOString().split('T')[0];
+import { getLocalToday } from '../../utils/dateUtils';
+import {
+  countWords,
+  MAX_OBSERVACIONES_WORDS,
+  validateOrderForm,
+} from '../../utils/validateOrderForm';
 
 /* ─── Estilos base reutilizables ────────────────────────────────────────── */
 
@@ -115,29 +117,14 @@ export function OrderModal({ isOpen, onClose, onSuccess }) {
     setApiError('');
   };
 
-  // ── Validación cliente (función pura, sin efectos secundarios) ─────────
-  const getValidationErrors = () => {
-    const errs = {};
-    if (!form.cliente.trim() || form.cliente.trim().length < 3) {
-      errs.cliente = 'El nombre del cliente debe tener al menos 3 caracteres.';
-    }
-    if (!form.tipo_caseton_id) {
-      errs.tipo_caseton_id = 'Seleccione un tipo de casetón.';
-    }
-    const qty = parseInt(form.cantidad, 10);
-    if (!form.cantidad || isNaN(qty) || qty < 1) {
-      errs.cantidad = 'La cantidad debe ser un número entero mayor a 0.';
-    }
-    if (!form.fecha_entrega_estimada) {
-      errs.fecha_entrega_estimada = 'Ingrese la fecha estimada de entrega.';
-    } else if (form.fecha_entrega_estimada < today()) {
-      errs.fecha_entrega_estimada = 'La fecha de entrega no puede ser pasada.';
-    }
-    return errs;
-  };
+  // La regla vive en utils/validateOrderForm.js para poder probarla como unidad.
+  const getValidationErrors = () => validateOrderForm(form, getLocalToday());
 
   const validate = getValidationErrors;
-  const isFormValid = Object.keys(getValidationErrors()).length === 0;
+  const validationErrors = getValidationErrors();
+  const isFormValid = Object.keys(validationErrors).length === 0;
+  const observacionesWordCount = countWords(form.observaciones);
+  const observacionesError = errors.observaciones || validationErrors.observaciones;
 
   // ── Submit ─────────────────────────────────────────────────────────────
   const handleSubmit = async (e) => {
@@ -349,7 +336,7 @@ export function OrderModal({ isOpen, onClose, onSuccess }) {
                 name="fecha_entrega_estimada"
                 value={form.fecha_entrega_estimada}
                 onChange={handleChange}
-                min={today()}
+                min={getLocalToday()}
                 style={{
                   ...INPUT_STYLE,
                   borderColor: errors.fecha_entrega_estimada ? '#ef4444' : '#334155',
@@ -374,12 +361,25 @@ export function OrderModal({ isOpen, onClose, onSuccess }) {
               placeholder="Instrucciones especiales, referencia de obra, condiciones de entrega..."
               style={{
                 ...INPUT_STYLE,
+                borderColor: observacionesError ? '#ef4444' : '#334155',
                 resize: 'vertical',
                 minHeight: '72px',
               }}
               onFocus={(e) => { e.target.style.borderColor = '#38bdf8'; }}
-              onBlur={(e) => { e.target.style.borderColor = '#334155'; }}
+              onBlur={(e) => { e.target.style.borderColor = observacionesError ? '#ef4444' : '#334155'; }}
             />
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: '0.25rem', gap: '0.5rem' }}>
+              <span style={{ ...ERROR_STYLE, marginTop: 0 }}>
+                {observacionesError || ''}
+              </span>
+              <span style={{
+                fontSize: '0.75rem',
+                color: observacionesWordCount > MAX_OBSERVACIONES_WORDS ? '#f87171' : '#64748b',
+                marginLeft: 'auto',
+              }}>
+                {observacionesWordCount} / {MAX_OBSERVACIONES_WORDS} palabras
+              </span>
+            </div>
           </div>
 
           {/* Botones */}

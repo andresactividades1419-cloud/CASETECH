@@ -296,9 +296,9 @@ export function MainLayout() {
                 padding: '0.25rem 0.65rem',
                 borderRadius: '9999px',
                 letterSpacing: '0.04em',
-                backgroundColor: isAdmin ? 'rgba(168, 85, 247, 0.15)' : 'rgba(16, 185, 129, 0.15)',
-                color: isAdmin ? '#c084fc' : '#34d399',
-                border: isAdmin ? '1px solid rgba(168, 85, 247, 0.3)' : '1px solid rgba(16, 185, 129, 0.3)',
+                backgroundColor: isAdmin ? 'rgba(59, 130, 246, 0.12)' : 'rgba(100, 116, 139, 0.16)',
+                color: isAdmin ? '#93c5fd' : '#94a3b8',
+                border: isAdmin ? '1px solid rgba(59, 130, 246, 0.25)' : '1px solid rgba(148, 163, 184, 0.25)',
               }}>
                 {user?.rol || (isAdmin ? 'ADMINISTRADOR' : 'OPERARIO')}
               </span>

@@ -10,6 +10,8 @@ import usersApi from '../api/usersApi';
 import { UserModal } from '../components/users/UserModal';
 import { useAuth } from '../context/AuthContext';
 
+const ITEMS_PER_PAGE = 10;
+
 export function UsersPage() {
   const { user: currentUser } = useAuth();
   const [users, setUsers] = useState([]);
@@ -18,6 +20,7 @@ export function UsersPage() {
   const [successMsg, setSuccessMsg] = useState('');
   const [search, setSearch] = useState('');
   const [roleFilter, setRoleFilter] = useState('ALL');
+  const [currentPage, setCurrentPage] = useState(1);
 
   // Modal states
   const [modalOpen, setModalOpen] = useState(false);
@@ -29,7 +32,7 @@ export function UsersPage() {
     setLoading(true);
     setError('');
     try {
-      const data = await usersApi.getUsers();
+      const data = await usersApi.getUsers({ limit: 200 });
       setUsers(data.items || []);
     } catch (err) {
       setError(err?.response?.data?.detail || 'Error al cargar la lista de usuarios.');
@@ -41,6 +44,10 @@ export function UsersPage() {
   useEffect(() => {
     fetchUsers();
   }, [fetchUsers]);
+
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [roleFilter, search]);
 
   // Abrir modal de creación
   const handleOpenCreate = () => {
@@ -139,6 +146,12 @@ export function UsersPage() {
       (roleFilter === 'OPERARIO' && (u.rol_nombre === 'OPERARIO' || u.rol_id === 2));
     return matchesSearch && matchesRole;
   });
+
+  // Paginación de 10 usuarios por página en cada apartado (Todos, Administradores, Operarios)
+  const totalPages = Math.max(1, Math.ceil(filteredUsers.length / ITEMS_PER_PAGE));
+  const safePage = Math.min(currentPage, totalPages);
+  const startIndex = (safePage - 1) * ITEMS_PER_PAGE;
+  const paginatedUsers = filteredUsers.slice(startIndex, startIndex + ITEMS_PER_PAGE);
 
   return (
     <div style={{ color: '#f8fafc' }}>
@@ -321,7 +334,7 @@ export function UsersPage() {
             <p style={{ margin: 0, fontSize: '0.95rem' }}>No se encontraron usuarios con los criterios actuales.</p>
           </div>
         ) : (
-          filteredUsers.map((u, idx) => {
+          paginatedUsers.map((u, idx) => {
             const isAdminRole = u.rol_nombre === 'ADMINISTRADOR' || u.rol_id === 1;
             return (
               <div
@@ -347,9 +360,9 @@ export function UsersPage() {
                     borderRadius: '9999px',
                     fontSize: '0.72rem',
                     fontWeight: '700',
-                    backgroundColor: isAdminRole ? 'rgba(168, 85, 247, 0.15)' : 'rgba(56, 189, 248, 0.15)',
-                    color: isAdminRole ? '#c084fc' : '#38bdf8',
-                    border: `1px solid ${isAdminRole ? 'rgba(168, 85, 247, 0.3)' : 'rgba(56, 189, 248, 0.3)'}`,
+                    backgroundColor: isAdminRole ? 'rgba(59, 130, 246, 0.12)' : 'rgba(100, 116, 139, 0.16)',
+                    color: isAdminRole ? '#93c5fd' : '#94a3b8',
+                    border: `1px solid ${isAdminRole ? 'rgba(59, 130, 246, 0.25)' : 'rgba(148, 163, 184, 0.25)'}`,
                   }}>
                     {isAdminRole ? '👑 ADMIN' : '🛠️ OPERARIO'}
                   </span>
@@ -413,6 +426,95 @@ export function UsersPage() {
           })
         )}
       </div>
+
+      {/* Footer de paginación */}
+      {!loading && !error && filteredUsers.length > 0 && (
+        <div style={{
+          marginTop: '0.85rem',
+          display: 'flex',
+          justifyContent: 'space-between',
+          alignItems: 'center',
+          flexWrap: 'wrap',
+          gap: '0.75rem',
+          fontSize: '0.8rem',
+          color: '#64748b',
+        }}>
+          <span>
+            Mostrando {startIndex + 1}–{Math.min(startIndex + ITEMS_PER_PAGE, filteredUsers.length)} de {filteredUsers.length} usuarios
+          </span>
+
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem', flexWrap: 'wrap' }}>
+            <button
+              type="button"
+              id="btn-prev-users-page"
+              onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
+              disabled={safePage === 1}
+              style={{
+                padding: '0.35rem 0.75rem',
+                borderRadius: '7px',
+                border: '1px solid #334155',
+                backgroundColor: '#111827',
+                color: safePage === 1 ? '#475569' : '#e2e8f0',
+                fontSize: '0.78rem',
+                fontWeight: '600',
+                cursor: safePage === 1 ? 'not-allowed' : 'pointer',
+                opacity: safePage === 1 ? 0.5 : 1,
+                transition: 'all 0.15s ease',
+              }}
+            >
+              ← Anterior
+            </button>
+
+            {Array.from({ length: totalPages }, (_, i) => i + 1).map((pageNum) => {
+              const active = pageNum === safePage;
+              return (
+                <button
+                  key={pageNum}
+                  type="button"
+                  aria-label={`Página ${pageNum}`}
+                  aria-current={active ? 'page' : undefined}
+                  onClick={() => setCurrentPage(pageNum)}
+                  style={{
+                    minWidth: '32px',
+                    padding: '0.35rem 0.55rem',
+                    borderRadius: '7px',
+                    border: `1px solid ${active ? 'rgba(56,189,248,0.5)' : '#334155'}`,
+                    backgroundColor: active ? 'rgba(56,189,248,0.15)' : '#111827',
+                    color: active ? '#38bdf8' : '#94a3b8',
+                    fontSize: '0.78rem',
+                    fontWeight: active ? '700' : '500',
+                    cursor: 'pointer',
+                    transition: 'all 0.15s ease',
+                  }}
+                >
+                  {pageNum}
+                </button>
+              );
+            })}
+
+            <button
+              type="button"
+              id="btn-next-users-page"
+              onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
+              disabled={safePage === totalPages}
+              style={{
+                padding: '0.35rem 0.75rem',
+                borderRadius: '7px',
+                border: '1px solid #334155',
+                backgroundColor: '#111827',
+                color: safePage === totalPages ? '#475569' : '#e2e8f0',
+                fontSize: '0.78rem',
+                fontWeight: '600',
+                cursor: safePage === totalPages ? 'not-allowed' : 'pointer',
+                opacity: safePage === totalPages ? 0.5 : 1,
+                transition: 'all 0.15s ease',
+              }}
+            >
+              Siguiente →
+            </button>
+          </div>
+        </div>
+      )}
 
       {/* Modal Reutilizable de Usuario */}
       <UserModal

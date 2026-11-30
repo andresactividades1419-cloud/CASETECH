@@ -26,7 +26,7 @@ async def test_recipe_preview_endpoint(
         "cliente": "Constructora Bolívar S.A.",
         "tipo_caseton_id": 1,
         "cantidad": 10,
-        "fecha_entrega_estimada": "2026-12-31",
+        "fecha_entrega_estimada": "2099-12-31",
     }
     create_res = await client.post(
         "/api/v1/orders/", json=create_payload, headers=admin_headers
@@ -134,14 +134,20 @@ async def test_user_management_crud_admin_only(
 @pytest.mark.asyncio
 async def test_dashboard_movements_export_csv(
     client: AsyncClient,
+    admin_headers: dict[str, str],
     operario_headers: dict[str, str],
 ):
     """
-    HU06 / RF12: Valida que GET /api/v1/dashboard/movements/export-csv sea accesible
-    para usuarios autenticados (CurrentUser) y retorne un archivo CSV con las columnas correctas.
+    HU06 / RF12 / Issue #126: Valida que GET /api/v1/dashboard/movements/export-csv
+    rechace al OPERARIO con 403 y permita al ADMINISTRADOR descargar el CSV.
     """
-    res = await client.get(
+    forbidden_res = await client.get(
         "/api/v1/dashboard/movements/export-csv", headers=operario_headers
+    )
+    assert forbidden_res.status_code == 403
+
+    res = await client.get(
+        "/api/v1/dashboard/movements/export-csv", headers=admin_headers
     )
     assert res.status_code == 200
     assert "text/csv" in res.headers.get("content-type", "")

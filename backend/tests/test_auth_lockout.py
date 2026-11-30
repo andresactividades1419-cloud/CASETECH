@@ -68,3 +68,37 @@ async def test_successful_login_resets_failed_attempts_counter(client: AsyncClie
         data={"username": "operario@casetech.com", "password": "Operario1234"},
     )
     assert still_active.status_code == 200
+
+
+@pytest.mark.asyncio
+async def test_reactivating_locked_user_resets_failed_attempts_counter(
+    client: AsyncClient, admin_headers: dict[str, str]
+):
+    """Al reactivar un usuario bloqueado, su contador de intentos fallidos vuelve a 0 (Issue #121)."""
+    for _ in range(5):
+        await _failed_login(client)
+
+    users_resp = await client.get("/api/v1/users/", headers=admin_headers)
+    assert users_resp.status_code == 200
+    operario = next(
+        u for u in users_resp.json()["items"] if u["email"] == "operario@casetech.com"
+    )
+    assert operario["activo"] is False
+
+    toggle_resp = await client.patch(
+        f"/api/v1/users/{operario['id']}/status", headers=admin_headers
+    )
+    assert toggle_resp.status_code == 200
+    assert toggle_resp.json()["activo"] is True
+
+    # Un único error de tecleo tras reactivar NO debe volver a bloquear la cuenta
+    single_fail = await _failed_login(client)
+    assert single_fail.status_code == 401
+    assert "incorrectos" in single_fail.json()["detail"].lower()
+
+    # El login con contraseña correcta debe funcionar
+    ok_resp = await client.post(
+        "/api/v1/auth/login",
+        data={"username": "operario@casetech.com", "password": "Operario1234"},
+    )
+    assert ok_resp.status_code == 200

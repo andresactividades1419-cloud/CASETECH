@@ -13,11 +13,22 @@ import axios from 'axios';
 import { getToken, setToken, clearToken } from './tokenStore';
 
 // Determinar la Base URL asegurando sufijo /api/v1
-const rawApiUrl = import.meta.env.VITE_API_URL || 'http://localhost:8000';
+// ¿Qué? Usa "??" (y no "||") para respetar un VITE_API_URL vacío.
+// ¿Para qué? En producción VITE_API_URL se compila como "" y las llamadas van a la
+// MISMA dirección del sitio (/api/v1/...), que Nginx reenvía al backend. Sin URLs fijas ni CORS.
+// ¿Impacto? Si la variable no existe (undefined) sigue usando http://localhost:8000 como antes.
+const rawApiUrl = import.meta.env.VITE_API_URL ?? 'http://localhost:8000';
 const baseURL = rawApiUrl.endsWith('/api/v1')
   ? rawApiUrl
   : `${rawApiUrl.replace(/\/+$/, '')}/api/v1`;
 
+// ¿Qué? Regla para todos los clientes de src/api: las rutas de colección van CON barra
+//       final ('/orders/', '/materials/', '/users/'...), igual que en el backend.
+// ¿Para qué? Sin la barra, FastAPI responde 307 y el navegador hace una segunda petición.
+//       Además, con la red interceptada (Playwright page.route, red lenta simulada),
+//       el navegador cancela esa redirección (ERR_ABORTED) y la pantalla no carga
+//       (hallazgo E2E de la semana 7).
+// ¿Impacto? Una petición menos por cada listado o creación.
 export const apiClient = axios.create({
   baseURL,
   headers: {
@@ -46,7 +57,12 @@ apiClient.interceptors.request.use(
 // si varias requests reciben 401 al mismo tiempo.
 let refreshPromise = null;
 
-function refreshAccessToken() {
+// ¿Qué? Se exporta para que AuthContext la use al restaurar la sesión (bootcamp semana 7).
+// ¿Para qué? Que TODO /auth/refresh de la app pase por la misma promesa compartida.
+// ¿Impacto? Sin esto, React StrictMode (desarrollo) o dos llamadas seguidas mandaban
+//   dos refresh con la misma cookie; como el backend rota el token, uno recibía 401
+//   y la sesión se cerraba al abrir la app.
+export function refreshAccessToken() {
   if (!refreshPromise) {
     refreshPromise = axios
       .post(`${baseURL}/auth/refresh`, {}, { withCredentials: true })
@@ -64,7 +80,22 @@ function refreshAccessToken() {
 // Interceptor de Respuestas: en 401 intenta renovar la sesión una vez;
 // si falla también, recién ahí avisa que la sesión expiró.
 apiClient.interceptors.response.use(
-  (response) => response,
+  // ¿Qué? Rechaza las respuestas HTML (por ejemplo, la página "502 Bad Gateway" de
+  //   Nginx cuando el backend está caído). Las descargas de CSV (blob) no se tocan.
+  // ¿Para qué? Antes el HTML llegaba como si fueran datos: la pantalla leía
+  //   data.items === undefined y mostraba "no hay registros" en vez de un error
+  //   (hallazgo bootcamp semana 5, descubierto con MSW).
+  // ¿Impacto? Las pantallas muestran su aviso de error con un mensaje claro.
+  (response) => {
+    const tipo = String(response.headers?.['content-type'] || '');
+    if (response.config?.responseType !== 'blob' && tipo.includes('text/html')) {
+      const error = new Error('El servidor respondió una página HTML en lugar de datos. Intente de nuevo en unos minutos.');
+      error.response = response;
+      error.config = response.config;
+      return Promise.reject(error);
+    }
+    return response;
+  },
   async (error) => {
     const originalRequest = error.config;
     const url = originalRequest?.url || '';

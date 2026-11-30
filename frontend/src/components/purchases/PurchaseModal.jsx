@@ -14,8 +14,7 @@ import materialsApi from '../../api/materialsApi';
 import providersApi from '../../api/providersApi';
 import purchasesApi from '../../api/purchasesApi';
 import { primaryButtonStyle } from '../../styles/buttons';
-
-const today = () => new Date().toISOString().split('T')[0];
+import { getLocalToday } from '../../utils/dateUtils';
 
 const formatCOP = (val) => {
   return new Intl.NumberFormat('es-CO', {
@@ -55,7 +54,7 @@ export function PurchaseModal({ isOpen, onClose, onSuccess }) {
   const [loadingData, setLoadingData] = useState(false);
 
   const [proveedorId, setProveedorId] = useState('');
-  const [fechaCompra, setFechaCompra] = useState(today());
+  const [fechaCompra, setFechaCompra] = useState(() => getLocalToday());
   const [observaciones, setObservaciones] = useState('');
 
   const [items, setItems] = useState([
@@ -76,7 +75,7 @@ export function PurchaseModal({ isOpen, onClose, onSuccess }) {
     setApiError('');
     setErrors({});
     setProveedorId('');
-    setFechaCompra(today());
+    setFechaCompra(getLocalToday());
     setObservaciones('');
     setItems([{ material_id: '', cantidad: '', precio_unitario: '' }]);
 
@@ -306,13 +305,19 @@ export function PurchaseModal({ isOpen, onClose, onSuccess }) {
               </div>
             )}
 
+            {/* ¿Qué? Cada etiqueta lleva htmlFor y su campo el mismo id (pm-proveedor, pm-fecha, pm-obs);
+                los campos de cada línea llevan aria-label ("Material de la línea 1", ...).
+                ¿Para qué? Que el lector de pantalla anuncie cada campo y que los tests los encuentren
+                por su nombre (getByLabel), como pide el bootcamp (semana 7).
+                ¿Impacto? Sin esto, los campos no tienen nombre accesible. No cambia nada visual. */}
             {/* Cabecera: Proveedor y Fecha */}
             <div style={{ display: 'grid', gridTemplateColumns: '2fr 1fr', gap: '1rem' }}>
               <div>
-                <label style={LABEL_STYLE}>
+                <label htmlFor="pm-proveedor" style={LABEL_STYLE}>
                   Proveedor <span style={{ color: '#f87171' }}>*</span>
                 </label>
                 <select
+                  id="pm-proveedor"
                   ref={firstSelectRef}
                   value={proveedorId}
                   onChange={(e) => {
@@ -341,10 +346,11 @@ export function PurchaseModal({ isOpen, onClose, onSuccess }) {
               </div>
 
               <div>
-                <label style={LABEL_STYLE}>
+                <label htmlFor="pm-fecha" style={LABEL_STYLE}>
                   Fecha de Compra <span style={{ color: '#f87171' }}>*</span>
                 </label>
                 <input
+                  id="pm-fecha"
                   type="date"
                   value={fechaCompra}
                   onChange={(e) => setFechaCompra(e.target.value)}
@@ -358,8 +364,9 @@ export function PurchaseModal({ isOpen, onClose, onSuccess }) {
 
             {/* Observaciones / Factura */}
             <div>
-              <label style={LABEL_STYLE}>Observaciones / N° Factura o Remisión (Opcional)</label>
+              <label htmlFor="pm-obs" style={LABEL_STYLE}>Observaciones / N° Factura o Remisión (Opcional)</label>
               <input
+                id="pm-obs"
                 type="text"
                 placeholder="Ej. Factura Electrónica FE-8921 - Entrega directa en bodega central"
                 value={observaciones}
@@ -424,6 +431,7 @@ export function PurchaseModal({ isOpen, onClose, onSuccess }) {
                           {/* Selector de Material */}
                           <td style={{ padding: '0.5rem 0.75rem' }}>
                             <select
+                              aria-label={`Material de la línea ${idx + 1}`}
                               value={it.material_id}
                               onChange={(e) => handleItemChange(idx, 'material_id', e.target.value)}
                               style={{
@@ -451,6 +459,7 @@ export function PurchaseModal({ isOpen, onClose, onSuccess }) {
                           <td style={{ padding: '0.5rem 0.75rem' }}>
                             <div style={{ position: 'relative' }}>
                               <input
+                                aria-label={`Cantidad de la línea ${idx + 1}`}
                                 type="number"
                                 step="0.001"
                                 min="0.001"
@@ -471,6 +480,7 @@ export function PurchaseModal({ isOpen, onClose, onSuccess }) {
                           {/* Precio Unitario */}
                           <td style={{ padding: '0.5rem 0.75rem' }}>
                             <input
+                              aria-label={`Precio unitario de la línea ${idx + 1}`}
                               type="number"
                               step="0.01"
                               min="0"
