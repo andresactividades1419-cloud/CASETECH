@@ -202,6 +202,8 @@ async def update_user(
                 detail="No puede desactivar su propia cuenta de Administrador en sesión.",
             )
         user.activo = user_in.activo
+        if user_in.activo:
+            user.intentos_fallidos = 0
 
     if user_in.password is not None and user_in.password.strip():
         user.password_hash = await get_password_hash_async(user_in.password.strip())
@@ -237,6 +239,8 @@ async def toggle_user_status(
         )
 
     user.activo = not user.activo
+    if user.activo:
+        user.intentos_fallidos = 0
     await db.commit()
     await db.refresh(user)
 
