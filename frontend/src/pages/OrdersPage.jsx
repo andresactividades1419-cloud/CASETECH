@@ -59,6 +59,8 @@ const FILTER_TABS = [
   { value: 'CANCELADO', label: 'Cancelado' },
 ];
 
+const ITEMS_PER_PAGE = 10;
+
 /* ─── Sub-componente: Badge de estado ──────────────────────────────────── */
 
 function StatusBadge({ estado }) {
@@ -181,10 +183,11 @@ export function OrdersPage() {
   const [loading, setLoading] = useState(true);
   const [actionLoading, setActionLoading] = useState(null); // ID del pedido en acción
 
-  // ── Filtros ──────────────────────────────────────────────────────────
+  // ── Filtros y paginación ─────────────────────────────────────────────
   const [estadoFilter, setEstadoFilter] = useState('');
   const [clienteSearch, setClienteSearch] = useState('');
   const [debouncedCliente, setDebouncedCliente] = useState('');
+  const [currentPage, setCurrentPage] = useState(1);
 
   // ── Modal ────────────────────────────────────────────────────
   const [modalOpen, setModalOpen] = useState(false);
@@ -237,6 +240,16 @@ export function OrdersPage() {
   }, [estadoFilter, debouncedCliente]);
 
   useEffect(() => { fetchOrders(); }, [fetchOrders]);
+
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [estadoFilter, debouncedCliente]);
+
+  // ── Paginación (10 pedidos por página) ───────────────────────────────
+  const totalPages = Math.max(1, Math.ceil(orders.length / ITEMS_PER_PAGE));
+  const safePage = Math.min(currentPage, totalPages);
+  const startIndex = (safePage - 1) * ITEMS_PER_PAGE;
+  const paginatedOrders = orders.slice(startIndex, startIndex + ITEMS_PER_PAGE);
 
   // ── Métricas derivadas ───────────────────────────────────────────────
   const metrics = {
@@ -527,7 +540,7 @@ export function OrdersPage() {
             </p>
           </div>
         ) : (
-          orders.map((order, idx) => (
+          paginatedOrders.map((order, idx) => (
             <OrderRow
               key={order.id}
               order={order}
@@ -543,8 +556,90 @@ export function OrdersPage() {
 
       {/* ── Footer de paginación ────────────────────────────────────── */}
       {!loading && orders.length > 0 && (
-        <div style={{ marginTop: '0.75rem', textAlign: 'right', fontSize: '0.78rem', color: '#475569' }}>
-          Mostrando {orders.length} de {total} pedidos
+        <div style={{
+          marginTop: '0.85rem',
+          display: 'flex',
+          justifyContent: 'space-between',
+          alignItems: 'center',
+          flexWrap: 'wrap',
+          gap: '0.75rem',
+          fontSize: '0.8rem',
+          color: '#64748b',
+        }}>
+          <span>
+            Mostrando {startIndex + 1}–{Math.min(startIndex + ITEMS_PER_PAGE, orders.length)} de {total} pedidos
+          </span>
+
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem', flexWrap: 'wrap' }}>
+            <button
+              type="button"
+              id="btn-prev-page"
+              onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
+              disabled={safePage === 1}
+              style={{
+                padding: '0.35rem 0.75rem',
+                borderRadius: '7px',
+                border: '1px solid #334155',
+                backgroundColor: '#111827',
+                color: safePage === 1 ? '#475569' : '#e2e8f0',
+                fontSize: '0.78rem',
+                fontWeight: '600',
+                cursor: safePage === 1 ? 'not-allowed' : 'pointer',
+                opacity: safePage === 1 ? 0.5 : 1,
+                transition: 'all 0.15s ease',
+              }}
+            >
+              ← Anterior
+            </button>
+
+            {Array.from({ length: totalPages }, (_, i) => i + 1).map((page) => {
+              const active = page === safePage;
+              return (
+                <button
+                  key={page}
+                  type="button"
+                  aria-label={`Página ${page}`}
+                  aria-current={active ? 'page' : undefined}
+                  onClick={() => setCurrentPage(page)}
+                  style={{
+                    minWidth: '32px',
+                    padding: '0.35rem 0.55rem',
+                    borderRadius: '7px',
+                    border: `1px solid ${active ? 'rgba(56,189,248,0.5)' : '#334155'}`,
+                    backgroundColor: active ? 'rgba(56,189,248,0.15)' : '#111827',
+                    color: active ? '#38bdf8' : '#94a3b8',
+                    fontSize: '0.78rem',
+                    fontWeight: active ? '700' : '500',
+                    cursor: 'pointer',
+                    transition: 'all 0.15s ease',
+                  }}
+                >
+                  {page}
+                </button>
+              );
+            })}
+
+            <button
+              type="button"
+              id="btn-next-page"
+              onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
+              disabled={safePage === totalPages}
+              style={{
+                padding: '0.35rem 0.75rem',
+                borderRadius: '7px',
+                border: '1px solid #334155',
+                backgroundColor: '#111827',
+                color: safePage === totalPages ? '#475569' : '#e2e8f0',
+                fontSize: '0.78rem',
+                fontWeight: '600',
+                cursor: safePage === totalPages ? 'not-allowed' : 'pointer',
+                opacity: safePage === totalPages ? 0.5 : 1,
+                transition: 'all 0.15s ease',
+              }}
+            >
+              Siguiente →
+            </button>
+          </div>
         </div>
       )}
     </div>

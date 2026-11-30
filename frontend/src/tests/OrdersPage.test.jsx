@@ -72,5 +72,33 @@ describe('OrdersPage (listado de pedidos)', () => {
       await screen.findByText(/pedido PED-2026-00007 marcada como completada/i),
     ).toBeInTheDocument();
   });
+
+  it('pagina los pedidos de a 10 por página', async () => {
+    // Arrange: 15 pedidos para validar 2 páginas (10 en la 1, 5 en la 2)
+    const muchosPedidos = Array.from({ length: 15 }, (_, i) => ({
+      ...pedidoEnProduccion,
+      id: i + 1,
+      codigo_pedido: `PED-2026-${String(i + 1).padStart(5, '0')}`,
+      cliente: `Cliente ${i + 1}`,
+    }));
+    ordersApi.getOrders.mockResolvedValue({ items: muchosPedidos, total: 15 });
+
+    const { user } = abrirPagina();
+
+    // Assert página 1: muestra del 1 al 10
+    expect(await screen.findByText('PED-2026-00001')).toBeInTheDocument();
+    expect(screen.getByText('PED-2026-00010')).toBeInTheDocument();
+    expect(screen.queryByText('PED-2026-00011')).not.toBeInTheDocument();
+    expect(screen.getByText(/mostrando 1–10 de 15 pedidos/i)).toBeInTheDocument();
+
+    // Act: ir a la página 2
+    await user.click(screen.getByRole('button', { name: /siguiente/i }));
+
+    // Assert página 2: muestra del 11 al 15
+    expect(screen.getByText('PED-2026-00011')).toBeInTheDocument();
+    expect(screen.getByText('PED-2026-00015')).toBeInTheDocument();
+    expect(screen.queryByText('PED-2026-00001')).not.toBeInTheDocument();
+    expect(screen.getByText(/mostrando 11–15 de 15 pedidos/i)).toBeInTheDocument();
+  });
 });
 
