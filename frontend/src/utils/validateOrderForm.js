@@ -11,6 +11,14 @@
  *                       parámetro para que los tests no dependan del reloj real.
  * @returns {object} Errores por campo. Vacío si el formulario es válido.
  */
+export const MAX_OBSERVACIONES_WORDS = 200;
+
+export function countWords(text) {
+  const trimmed = (text || '').trim();
+  if (!trimmed) return 0;
+  return trimmed.split(/\s+/).length;
+}
+
 export function validateOrderForm(form, today) {
   const errs = {};
   if (!form.cliente.trim() || form.cliente.trim().length < 3) {
@@ -27,6 +35,9 @@ export function validateOrderForm(form, today) {
     errs.fecha_entrega_estimada = 'Ingrese la fecha estimada de entrega.';
   } else if (form.fecha_entrega_estimada < today) {
     errs.fecha_entrega_estimada = 'La fecha de entrega no puede ser pasada.';
+  }
+  if (countWords(form.observaciones) > MAX_OBSERVACIONES_WORDS) {
+    errs.observaciones = `Las observaciones no pueden superar las ${MAX_OBSERVACIONES_WORDS} palabras.`;
   }
   return errs;
 }
