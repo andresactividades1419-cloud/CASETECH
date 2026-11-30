@@ -594,9 +594,9 @@ export function MaterialsPage() {
                             onClick={() => handleOpenAdjustment(m.id)}
                             title={`Solicitar ajuste manual de inventario para ${m.nombre}`}
                             style={{
-                              backgroundColor: '#1e293b',
-                              color: '#c084fc',
-                              border: '1px solid rgba(192, 132, 252, 0.35)',
+                              backgroundColor: '#1f2937',
+                              color: '#38bdf8',
+                              border: '1px solid #374151',
                               borderRadius: '6px',
                               padding: '0.35rem 0.6rem',
                               fontSize: '0.8rem',
@@ -608,12 +608,12 @@ export function MaterialsPage() {
                               transition: 'all 0.15s ease',
                             }}
                             onMouseEnter={(e) => {
-                              e.currentTarget.style.borderColor = '#c084fc';
-                              e.currentTarget.style.backgroundColor = 'rgba(192, 132, 252, 0.15)';
+                              e.currentTarget.style.borderColor = '#38bdf8';
+                              e.currentTarget.style.backgroundColor = '#1e293b';
                             }}
                             onMouseLeave={(e) => {
-                              e.currentTarget.style.borderColor = 'rgba(192, 132, 252, 0.35)';
-                              e.currentTarget.style.backgroundColor = '#1e293b';
+                              e.currentTarget.style.borderColor = '#374151';
+                              e.currentTarget.style.backgroundColor = '#1f2937';
                             }}
                           >
                             <span>⚖️</span>
