@@ -91,6 +91,9 @@ describe('DashboardPage (panel general)', () => {
     expect(
       screen.queryByRole('button', { name: /bitácora de auditoría/i }),
     ).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: /exportar kardex csv/i }),
+    ).not.toBeInTheDocument();
   });
 
   it('pagina los movimientos del Kardex de a 10 por página', async () => {
