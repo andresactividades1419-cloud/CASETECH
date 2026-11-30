@@ -14,8 +14,7 @@ import materialsApi from '../../api/materialsApi';
 import providersApi from '../../api/providersApi';
 import purchasesApi from '../../api/purchasesApi';
 import { primaryButtonStyle } from '../../styles/buttons';
-
-const today = () => new Date().toISOString().split('T')[0];
+import { getLocalToday } from '../../utils/dateUtils';
 
 const formatCOP = (val) => {
   return new Intl.NumberFormat('es-CO', {
@@ -55,7 +54,7 @@ export function PurchaseModal({ isOpen, onClose, onSuccess }) {
   const [loadingData, setLoadingData] = useState(false);
 
   const [proveedorId, setProveedorId] = useState('');
-  const [fechaCompra, setFechaCompra] = useState(today());
+  const [fechaCompra, setFechaCompra] = useState(() => getLocalToday());
   const [observaciones, setObservaciones] = useState('');
 
   const [items, setItems] = useState([
@@ -76,7 +75,7 @@ export function PurchaseModal({ isOpen, onClose, onSuccess }) {
     setApiError('');
     setErrors({});
     setProveedorId('');
-    setFechaCompra(today());
+    setFechaCompra(getLocalToday());
     setObservaciones('');
     setItems([{ material_id: '', cantidad: '', precio_unitario: '' }]);
 

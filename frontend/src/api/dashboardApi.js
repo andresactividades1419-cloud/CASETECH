@@ -5,6 +5,7 @@
  */
 
 import apiClient from './client';
+import { getLocalToday } from '../utils/dateUtils';
 
 export const dashboardApi = {
   /**
@@ -92,7 +93,7 @@ export const dashboardApi = {
     link.href = url;
 
     const contentDisposition = response.headers['content-disposition'];
-    let filename = `kardex_movimientos_${new Date().toISOString().slice(0, 10).replace(/-/g, '')}.csv`;
+    let filename = `kardex_movimientos_${getLocalToday().replace(/-/g, '')}.csv`;
     if (contentDisposition) {
       const match = contentDisposition.match(/filename="?([^"]+)"?/);
       if (match && match[1]) filename = match[1];
@@ -135,7 +136,7 @@ export const dashboardApi = {
     link.href = url;
 
     const contentDisposition = response.headers['content-disposition'];
-    let filename = `bitacora_auditoria_${new Date().toISOString().slice(0, 10).replace(/-/g, '')}.csv`;
+    let filename = `bitacora_auditoria_${getLocalToday().replace(/-/g, '')}.csv`;
     if (contentDisposition) {
       const match = contentDisposition.match(/filename="?([^"]+)"?/);
       if (match && match[1]) filename = match[1];

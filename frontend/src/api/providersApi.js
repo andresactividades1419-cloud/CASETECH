@@ -5,6 +5,7 @@
  */
 
 import apiClient from './client';
+import { getLocalToday } from '../utils/dateUtils';
 import downloadCsvResponse from '../utils/downloadCsv';
 
 /**
@@ -101,7 +102,7 @@ export const providersApi = {
 
     downloadCsvResponse(
       response,
-      `proveedores_casetech_${new Date().toISOString().slice(0, 10).replace(/-/g, '')}.csv`
+      `proveedores_casetech_${getLocalToday().replace(/-/g, '')}.csv`
     );
     return true;
   },
