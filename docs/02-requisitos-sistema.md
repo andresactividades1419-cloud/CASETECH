@@ -561,14 +561,29 @@ Además del inicio de sesión (RF01), el sistema debe mantener la sesión de for
 
 **Implementación:**
 ```python
-from passlib.context import CryptContext
-pwd_context = CryptContext(schemes=["bcrypt"], deprecated="auto", bcrypt__rounds=12)
+import bcrypt
+from starlette.concurrency import run_in_threadpool
 
-def hash_password(password: str) -> str:
-    return pwd_context.hash(password)
+def verify_password(plain_password: str, hashed_password: str) -> bool:
+    try:
+        return bcrypt.checkpw(
+            plain_password.encode("utf-8"),
+            hashed_password.encode("utf-8"),
+        )
+    except Exception:
+        return False
 
-def verify_password(plain: str, hashed: str) -> bool:
-    return pwd_context.verify(plain, hashed)
+def get_password_hash(password: str) -> str:
+    return bcrypt.hashpw(
+        password.encode("utf-8"),
+        bcrypt.gensalt(),
+    ).decode("utf-8")
+
+async def verify_password_async(plain_password: str, hashed_password: str) -> bool:
+    return await run_in_threadpool(verify_password, plain_password, hashed_password)
+
+async def get_password_hash_async(password: str) -> str:
+    return await run_in_threadpool(get_password_hash, password)
 ```
 
 **Verificación:** Inspección del hash almacenado en BD; debe comenzar con `$2b$12$`.
@@ -577,7 +592,7 @@ def verify_password(plain: str, hashed: str) -> bool:
 
 #### RNF-SEG-02: Tokens JWT con Expiración y Firma HS256
 
-**Descripción:** Los tokens de autenticación deben ser JWT firmados con HS256 usando una clave secreta de mínimo 256 bits. Los tokens expiran en 8 horas y no son renovables automáticamente (el usuario debe re-autenticarse).
+**Descripción:** Los tokens de autenticación deben ser JWT firmados con HS256 usando una clave secreta de mínimo 256 bits. El *access token* expira en **30 minutos** (`ACCESS_TOKEN_EXPIRE_MINUTES = 30`) y la sesión se renueva automáticamente sin obligar al usuario a re-autenticarse manualmente mediante un *refresh token* opaco de **7 días** (`REFRESH_TOKEN_EXPIRE_DAYS = 7`) a través del endpoint `POST /auth/refresh` (`/api/v1/auth/refresh`). El *refresh token* se almacena de forma segura en una cookie `httpOnly` (`refresh_token`, `path="/api/v1/auth"`, `samesite="lax"`, `secure=not settings.DEBUG`), se persiste en la tabla `refresh_tokens` únicamente como hash SHA-256 y rota en cada uso (revocando el token anterior con `revoked = True` antes de emitir el nuevo).
 
 **Claims del JWT:**
 ```json
@@ -618,7 +633,7 @@ def require_admin(current_user = Depends(get_current_user)):
 | `POST /auth/login` | ✅ | ✅ |
 | `GET /usuarios` | ✅ | ❌ |
 | `POST /usuarios` | ✅ | ❌ |
-| `GET /proveedores` | ✅ | ❌ |
+| `GET /proveedores` | ✅ | ✅ |
 | `POST /proveedores` | ✅ | ❌ |
 | `GET /pedidos` | ✅ | ✅ |
 | `POST /pedidos` | ✅ | ❌ |
