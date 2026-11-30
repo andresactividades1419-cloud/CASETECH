@@ -19,7 +19,7 @@ Roles confirmados el 2026-11-20. Andrés ya cumplía de hecho el rol de dueño d
 
 ### 2.1 Lo acordado
 
-- **División técnica** (guía interna del proyecto): Andrés lleva base de datos y backend; Javier y Oscar se dividen el frontend por módulos.
+- **División técnica** (guía interna del proyecto): Andrés el back-end, Javier la base de datos y Oscar el front-end.
 - **Responsables por historia de usuario** (`docs/03-historias-de-usuario.md`), sobre 30 historias y 166 puntos (27 implementadas y 3 pendientes):
 
 | Integrante | Historias | Puntos | Historias a su cargo |
@@ -157,3 +157,17 @@ Una fila por cada par que se da feedback. Se escribe pensando en el trabajo, no 
 | Fecha | Participantes | Principales acuerdos |
 |---|---|---|
 | | | |
+
+# 7. EXPERIENCIA DE TRABAJO
+
+El trabajo se dividio y al momento de realizar las actividades nos fue muy bien ya que cumpliamos con los plazos que, sin embargo aveces por cuestionies de trabajo  uno que otro nos quedabaoms atras pero en los tiempos libres nos poniamos y cumpliamos con todo 
+
+# 8. METODOLLOGIA 
+
+SCRUM nos sirvio ya que al momento de realizar las diviciones de trabajo en el tablero de actividades teniamos mayor orden ya que lo dividimos en 4 partes 
+-hacer
+-en proceso
+-listo para revisar
+-hecho
+
+con ese orden nos fue bien ya que todos nos revisabamos los trabajos mutuamente verificamos que esten hechos corectamente y que al momento de subirlo no se ejecute con errores
