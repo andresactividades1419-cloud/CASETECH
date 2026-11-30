@@ -67,5 +67,32 @@ describe('MaterialsPage (control de inventario)', () => {
       await screen.findByText(/no se pudieron recuperar los insumos de inventario/i),
     ).toBeInTheDocument();
   });
+
+  it('pagina los materiales de a 10 por página', async () => {
+    // Arrange: 15 materiales para validar 2 páginas (10 en la 1, 5 en la 2)
+    const muchosMateriales = Array.from({ length: 15 }, (_, i) => ({
+      ...cemento,
+      id: i + 1,
+      nombre: `Material ${i + 1}`,
+    }));
+    materialsApi.getMaterials.mockResolvedValue({ items: muchosMateriales, total: 15 });
+
+    const { user } = abrirPagina();
+
+    // Assert página 1: muestra del 1 al 10
+    expect(await screen.findByText('Material 1')).toBeInTheDocument();
+    expect(screen.getByText('Material 10')).toBeInTheDocument();
+    expect(screen.queryByText('Material 11')).not.toBeInTheDocument();
+    expect(screen.getByText(/mostrando 1–10 de 15 materiales/i)).toBeInTheDocument();
+
+    // Act: ir a la página 2
+    await user.click(screen.getByRole('button', { name: /siguiente/i }));
+
+    // Assert página 2: muestra del 11 al 15
+    expect(screen.getByText('Material 11')).toBeInTheDocument();
+    expect(screen.getByText('Material 15')).toBeInTheDocument();
+    expect(screen.queryByText('Material 1')).not.toBeInTheDocument();
+    expect(screen.getByText(/mostrando 11–15 de 15 materiales/i)).toBeInTheDocument();
+  });
 });
 
