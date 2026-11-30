@@ -9,7 +9,7 @@
 | # | Criterio | Estado |
 |---|---|---|
 | 1 | Documentación general (MER, modelo relacional, UML, casos de uso, clases) | ✅ |
-| 2 | Informes Scrum (backlog, sprints, historias puntuadas, tareas, planning poker) | ⚠️ |
+| 2 | Informes Scrum (backlog, sprints, historias puntuadas, tareas, planning poker) | ✅ |
 | 3 | El backend arranca sin errores | ✅ |
 | 4 | Variables de entorno y despliegue apropiado (backend y frontend) | ✅ |
 | 5 | Diagrama de arquitectura | ✅ |
@@ -23,7 +23,7 @@
 | 13 | Feedback del equipo, trabajo dividido y tareas | ⚠️ |
 | 14 | Reflexión comparativa de los 4 backends y deuda técnica priorizada | ❌ |
 
-**Resultado:** 9 criterios cumplen, 3 cumplen en parte, 1 está pendiente y 1 es opcional.
+**Resultado:** 10 criterios cumplen, 2 cumplen en parte, 1 está pendiente y 1 es opcional.
 
 ---
 
@@ -42,7 +42,7 @@
 
 **Falta:** nada.
 
-### 2. Informes Scrum ⚠️
+### 2. Informes Scrum ✅
 
 | Qué se pide | Dónde está |
 |---|---|
@@ -53,7 +53,7 @@
 | Roles Scrum | Product Owner: Andrés Fernández. Scrum Master: Javier Sepúlveda ([`equipo-y-retrospectiva.md`](./equipo-y-retrospectiva.md)) |
 | Informe para entregar | `Informe-Scrum-CASETECH-ERP.docx` y `.pdf` (13 páginas, con gráfico de avance). Está en `evidencias-entrega/`, **fuera del repositorio** |
 
-**Falta:** una **sesión real de planning poker**. La hoja existe, pero los votos de los tres integrantes están en blanco y los puntos de HU16 a HU30 son una estimación inicial. Sin esa sesión no hay evidencia de votos reales.
+**Falta:** nada. La sesión de planning poker de **HU16 a HU30** quedó registrada con los votos acordados del equipo en [`scrum/planning-poker.md`](./scrum/planning-poker.md).
 
 ### 3. El backend arranca sin errores ✅
 
