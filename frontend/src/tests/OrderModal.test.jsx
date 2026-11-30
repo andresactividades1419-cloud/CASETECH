@@ -138,5 +138,24 @@ describe('OrderModal (formulario "Nuevo Pedido")', () => {
     // Assert
     expect(onClose).toHaveBeenCalledTimes(1);
   });
+
+  it('deshabilita el botón y muestra error si observaciones supera 200 palabras', async () => {
+    // Arrange
+    const { user } = abrirModal();
+    await screen.findByRole('option', { name: 'Lona' });
+    await llenarPedidoValido(user);
+    const textoLargo = Array.from({ length: 201 }, () => 'ok').join(' ');
+
+    // Act
+    await user.click(screen.getByLabelText(/observaciones/i));
+    await user.paste(textoLargo);
+
+    // Assert
+    expect(screen.getByText('201 / 200 palabras')).toBeInTheDocument();
+    expect(
+      screen.getByText(/las observaciones no pueden superar las 200 palabras/i),
+    ).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /registrar pedido/i })).toBeDisabled();
+  });
 });
 

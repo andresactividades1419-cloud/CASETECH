@@ -76,5 +76,20 @@ describe('validateOrderForm', () => {
     // Assert
     expect(errores.tipo_caseton_id).toBe('Seleccione un tipo de casetón.');
   });
+
+  it.each([
+    [0, false], // opcional (vacío)
+    [200, false], // límite exacto: 200 palabras es válido
+    [201, true], // 201 palabras supera el límite
+  ])('observaciones con %i palabras → ¿error? %s', (cantidadPalabras, hayError) => {
+    // Arrange
+    const observaciones = Array.from({ length: cantidadPalabras }, () => 'palabra').join(' ');
+
+    // Act
+    const errores = validateOrderForm({ ...pedidoValido, observaciones }, HOY);
+
+    // Assert
+    expect('observaciones' in errores).toBe(hayError);
+  });
 });
 

@@ -14,7 +14,11 @@ import React, { useEffect, useRef, useState } from 'react';
 import productTypesApi from '../../api/productTypesApi';
 import ordersApi from '../../api/ordersApi';
 import { primaryButtonStyle } from '../../styles/buttons';
-import { validateOrderForm } from '../../utils/validateOrderForm';
+import {
+  countWords,
+  MAX_OBSERVACIONES_WORDS,
+  validateOrderForm,
+} from '../../utils/validateOrderForm';
 
 /* ─── Helpers de estilo ─────────────────────────────────────────────────── */
 
@@ -120,7 +124,10 @@ export function OrderModal({ isOpen, onClose, onSuccess }) {
   const getValidationErrors = () => validateOrderForm(form, today());
 
   const validate = getValidationErrors;
-  const isFormValid = Object.keys(getValidationErrors()).length === 0;
+  const validationErrors = getValidationErrors();
+  const isFormValid = Object.keys(validationErrors).length === 0;
+  const observacionesWordCount = countWords(form.observaciones);
+  const observacionesError = errors.observaciones || validationErrors.observaciones;
 
   // ── Submit ─────────────────────────────────────────────────────────────
   const handleSubmit = async (e) => {
@@ -357,12 +364,25 @@ export function OrderModal({ isOpen, onClose, onSuccess }) {
               placeholder="Instrucciones especiales, referencia de obra, condiciones de entrega..."
               style={{
                 ...INPUT_STYLE,
+                borderColor: observacionesError ? '#ef4444' : '#334155',
                 resize: 'vertical',
                 minHeight: '72px',
               }}
               onFocus={(e) => { e.target.style.borderColor = '#38bdf8'; }}
-              onBlur={(e) => { e.target.style.borderColor = '#334155'; }}
+              onBlur={(e) => { e.target.style.borderColor = observacionesError ? '#ef4444' : '#334155'; }}
             />
+            <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginTop: '0.25rem', gap: '0.5rem' }}>
+              <span style={{ ...ERROR_STYLE, marginTop: 0 }}>
+                {observacionesError || ''}
+              </span>
+              <span style={{
+                fontSize: '0.75rem',
+                color: observacionesWordCount > MAX_OBSERVACIONES_WORDS ? '#f87171' : '#64748b',
+                marginLeft: 'auto',
+              }}>
+                {observacionesWordCount} / {MAX_OBSERVACIONES_WORDS} palabras
+              </span>
+            </div>
           </div>
 
           {/* Botones */}
