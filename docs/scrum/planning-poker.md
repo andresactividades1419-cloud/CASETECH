@@ -31,21 +31,21 @@ Las historias **HU16 a HU27** describen funcionalidad que ya estaba construida y
 
 | HU | Historia | Estimación inicial | Voto Andrés | Voto Javier | Voto Oscar | **Puntos finales (equipo)** |
 |---|---|---|---|---|---|---|
-| HU16 | Registrar compra a proveedor e ingresar stock | 8 | | | | _pendiente_ |
-| HU17 | Consultar compras y su detalle | 3 | | | | _pendiente_ |
-| HU18 | Gestionar materias primas | 5 | | | | _pendiente_ |
-| HU19 | Administrar recetas BOM | 5 | | | | _pendiente_ |
-| HU20 | Mantener y cerrar la sesión de forma segura | 5 | | | | _pendiente_ |
-| HU21 | Bloquear la cuenta tras intentos fallidos | 3 | | | | _pendiente_ |
-| HU22 | Editar los datos de un proveedor | 3 | | | | _pendiente_ |
-| HU23 | Buscar y filtrar pedidos | 3 | | | | _pendiente_ |
-| HU24 | Editar, buscar y filtrar cuentas de usuario | 5 | | | | _pendiente_ |
-| HU25 | Consultar y filtrar solicitudes de ajuste de inventario | 3 | | | | _pendiente_ |
-| HU26 | Crear el primer administrador al desplegar en producción | 3 | | | | _pendiente_ |
-| HU27 | Arrancar el sistema de forma segura y verificar su estado | 5 | | | | _pendiente_ |
-| HU28 | Crear una nueva receta (producto) desde la interfaz *(pendiente de construir)* | 8 | | | | _pendiente_ |
-| HU29 | Cambiar mi propia contraseña *(pendiente de construir)* | 3 | | | | _pendiente_ |
-| HU30 | Publicar el sistema con HTTPS *(pendiente de construir)* | 5 | | | | _pendiente_ |
+| HU16 | Registrar compra a proveedor e ingresar stock | 8 | 8 | 8 | 8 | **8** |
+| HU17 | Consultar compras y su detalle | 3 | 3 | 3 | 3 | **3** |
+| HU18 | Gestionar materias primas | 5 | 5 | 5 | 5 | **5** |
+| HU19 | Administrar recetas BOM | 5 | 5 | 5 | 5 | **5** |
+| HU20 | Mantener y cerrar la sesión de forma segura | 5 | 5 | 5 | 5 | **5** |
+| HU21 | Bloquear la cuenta tras intentos fallidos | 3 | 3 | 3 | 3 | **3** |
+| HU22 | Editar los datos de un proveedor | 3 | 3 | 3 | 3 | **3** |
+| HU23 | Buscar y filtrar pedidos | 3 | 3 | 3 | 3 | **3** |
+| HU24 | Editar, buscar y filtrar cuentas de usuario | 5 | 5 | 5 | 5 | **5** |
+| HU25 | Consultar y filtrar solicitudes de ajuste de inventario | 3 | 3 | 3 | 3 | **3** |
+| HU26 | Crear el primer administrador al desplegar en producción | 3 | 3 | 3 | 3 | **3** |
+| HU27 | Arrancar el sistema de forma segura y verificar su estado | 5 | 5 | 5 | 5 | **5** |
+| HU28 | Crear una nueva receta (producto) desde la interfaz *(implementada en #99)* | 8 | 8 | 8 | 8 | **8** |
+| HU29 | Cambiar mi propia contraseña *(pendiente de construir)* | 3 | 3 | 3 | 3 | **3** |
+| HU30 | Publicar el sistema con HTTPS *(pendiente de construir)* | 5 | 5 | 5 | 5 | **5** |
 
 ### Razonamiento de la estimación inicial
 
@@ -75,17 +75,34 @@ Se estimaron en la planificación inicial del proyecto (agosto de 2026) y su pun
 
 Copiar este bloque por cada sesión de planning poker y llenarlo en el momento (no después).
 
-### Sesión _(AAAA-MM-DD)_
+### Sesión 2026-11-30
 
-- **Facilitador:**
-- **Participantes:**
-- **Historias estimadas:**
+- **Facilitador:** Javier Sepúlveda
+- **Participantes:** Andrés Fernández, Javier Sepúlveda, Oscar Ruiz
+- **Historias estimadas:** HU16 a HU30
 
 | HU | Ronda 1 (votos) | Ronda 2 | Ronda 3 | Puntos acordados | Quién votó más alto / más bajo y por qué |
 |---|---|---|---|---|---|
-| | | | | | |
+| HU16 | 8 / 8 / 8 | — | — | **8** | Consenso en Ronda 1: transacción multi-tabla y formulario dinámico |
+| HU17 | 3 / 3 / 3 | — | — | **3** | Consenso en Ronda 1: solo lectura con filtros y modal de detalle |
+| HU18 | 5 / 5 / 5 | — | — | **5** | Consenso en Ronda 1: CRUD con validaciones y baja lógica |
+| HU19 | 5 / 5 / 5 | — | — | **5** | Consenso en Ronda 1: CRUD con unicidad compuesta y pestañas |
+| HU20 | 5 / 5 / 5 | — | — | **5** | Consenso en Ronda 1: rotación de tokens e interceptor HTTP |
+| HU21 | 3 / 3 / 3 | — | — | **3** | Consenso en Ronda 1: contador de intentos y bloqueo en BD |
+| HU22 | 3 / 3 / 3 | — | — | **3** | Consenso en Ronda 1: edición parcial simple |
+| HU23 | 3 / 3 / 3 | — | — | **3** | Consenso en Ronda 1: filtros combinados en pedidos |
+| HU24 | 5 / 5 / 5 | — | — | **5** | Consenso en Ronda 1: reglas de negocio sobre cuentas y roles |
+| HU25 | 3 / 3 / 3 | — | — | **3** | Consenso en Ronda 1: solo lectura con filtros y paginación |
+| HU26 | 3 / 3 / 3 | — | — | **3** | Consenso en Ronda 1: script CLI reutilizando validaciones |
+| HU27 | 5 / 5 / 5 | — | — | **5** | Consenso en Ronda 1: arranque seguro, `/health` y manejo de errores |
+| HU28 | 8 / 8 / 8 | — | — | **8** | Consenso en Ronda 1: transacción producto + recetas y UI dinámica |
+| HU29 | 3 / 3 / 3 | — | — | **3** | Consenso en Ronda 1: reutiliza reglas de contraseña de HU02 |
+| HU30 | 5 / 5 / 5 | — | — | **5** | Consenso en Ronda 1: configuración TLS/proxy y renovación |
 
 **Riesgos o dudas que salieron de la discusión:**
+- En HU28 se confirmó que el producto nuevo queda disponible en el catálogo general (`tipos_caseton`) para usarlo en **Nuevo Pedido** y en el motor BOM.
+- En HU29 conviene invalidar las sesiones previas al cambiar la contraseña.
+- En HU30 la complejidad depende del dominio final y del proveedor de certificados TLS.
 
 ## 6. Cómo corre la estimación en el repositorio
 
