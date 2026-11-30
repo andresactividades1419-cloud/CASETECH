@@ -92,4 +92,40 @@ describe('DashboardPage (panel general)', () => {
       screen.queryByRole('button', { name: /bitácora de auditoría/i }),
     ).not.toBeInTheDocument();
   });
+
+  it('pagina los movimientos del Kardex de a 10 por página', async () => {
+    // Arrange: 25 movimientos totales (3 páginas de 10)
+    const pagina1 = Array.from({ length: 10 }, (_, i) => ({
+      ...movimientoKardex,
+      id: i + 1,
+      material_nombre: `Material ${i + 1}`,
+    }));
+    const pagina2 = Array.from({ length: 10 }, (_, i) => ({
+      ...movimientoKardex,
+      id: i + 11,
+      material_nombre: `Material ${i + 11}`,
+    }));
+    dashboardApi.getStockMovements
+      .mockResolvedValueOnce({ items: pagina1, total: 25 })
+      .mockResolvedValueOnce({ items: pagina2, total: 25 });
+
+    const { user } = abrirDashboard(usuarioAdmin);
+
+    // Assert página 1
+    expect(await screen.findByText('Material 1')).toBeInTheDocument();
+    expect(screen.getByText(/mostrando 1–10 de 25 movimientos/i)).toBeInTheDocument();
+    expect(dashboardApi.getStockMovements).toHaveBeenCalledWith(
+      expect.objectContaining({ page: 1, limit: 10 }),
+    );
+
+    // Act: ir a la página 2
+    await user.click(screen.getByRole('button', { name: /siguiente/i }));
+
+    // Assert página 2
+    expect(await screen.findByText('Material 11')).toBeInTheDocument();
+    expect(screen.getByText(/mostrando 11–20 de 25 movimientos/i)).toBeInTheDocument();
+    expect(dashboardApi.getStockMovements).toHaveBeenLastCalledWith(
+      expect.objectContaining({ page: 2, limit: 10 }),
+    );
+  });
 });
