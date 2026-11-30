@@ -14,15 +14,12 @@ import React, { useEffect, useRef, useState } from 'react';
 import productTypesApi from '../../api/productTypesApi';
 import ordersApi from '../../api/ordersApi';
 import { primaryButtonStyle } from '../../styles/buttons';
+import { getLocalToday } from '../../utils/dateUtils';
 import {
   countWords,
   MAX_OBSERVACIONES_WORDS,
   validateOrderForm,
 } from '../../utils/validateOrderForm';
-
-/* ─── Helpers de estilo ─────────────────────────────────────────────────── */
-
-const today = () => new Date().toISOString().split('T')[0];
 
 /* ─── Estilos base reutilizables ────────────────────────────────────────── */
 
@@ -121,7 +118,7 @@ export function OrderModal({ isOpen, onClose, onSuccess }) {
   };
 
   // La regla vive en utils/validateOrderForm.js para poder probarla como unidad.
-  const getValidationErrors = () => validateOrderForm(form, today());
+  const getValidationErrors = () => validateOrderForm(form, getLocalToday());
 
   const validate = getValidationErrors;
   const validationErrors = getValidationErrors();
@@ -339,7 +336,7 @@ export function OrderModal({ isOpen, onClose, onSuccess }) {
                 name="fecha_entrega_estimada"
                 value={form.fecha_entrega_estimada}
                 onChange={handleChange}
-                min={today()}
+                min={getLocalToday()}
                 style={{
                   ...INPUT_STYLE,
                   borderColor: errors.fecha_entrega_estimada ? '#ef4444' : '#334155',

@@ -15,6 +15,7 @@ import ordersApi from '../api/ordersApi';
 import OrderModal from '../components/orders/OrderModal';
 import RecipePreviewModal from '../components/orders/RecipePreviewModal';
 import { useAuth } from '../context/AuthContext';
+import { formatLocalDate } from '../utils/dateUtils';
 
 
 /* ─── Configuración de estados ─────────────────────────────────────────── */
@@ -275,11 +276,8 @@ export function OrdersPage() {
     }
   };
 
-  // ── Formatear fecha ──────────────────────────────────────────────────
-  const fmtDate = (val) => {
-    if (!val) return '—';
-    return new Date(val).toLocaleDateString('es-CO', { day: '2-digit', month: '2-digit', year: 'numeric' });
-  };
+  // ── Formatear fecha (sin desfase UTC en fechas YYYY-MM-DD) ───────────
+  const fmtDate = (val) => formatLocalDate(val);
 
   /* ─── Render ─────────────────────────────────────────────────────── */
 
