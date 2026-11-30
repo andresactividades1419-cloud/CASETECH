@@ -149,6 +149,8 @@ function Toast({ message, type = 'success', onClose }) {
 
 /* ─── Componente Principal ───────────────────────────────────────────────── */
 
+const ITEMS_PER_PAGE = 10;
+
 export function AdjustmentsPage() {
   const { isAdmin } = useAuth();
 
@@ -156,7 +158,7 @@ export function AdjustmentsPage() {
   const [total, setTotal] = useState(0);
   const [loading, setLoading] = useState(false);
   const [page, setPage] = useState(1);
-  const [limit] = useState(25);
+  const [limit] = useState(100);
 
   // Filtros
   const [estadoFilter, setEstadoFilter] = useState('TODOS');
@@ -182,7 +184,7 @@ export function AdjustmentsPage() {
     setLoading(true);
     try {
       const data = await adjustmentsApi.getAdjustments({
-        page,
+        page: 1,
         limit,
         estado: estadoFilter !== 'TODOS' ? estadoFilter : undefined,
         tipo: tipoFilter !== 'TODOS' ? tipoFilter : undefined,
@@ -199,7 +201,7 @@ export function AdjustmentsPage() {
     } finally {
       setLoading(false);
     }
-  }, [page, limit, estadoFilter, tipoFilter]);
+  }, [limit, estadoFilter, tipoFilter]);
 
   useEffect(() => {
     fetchAdjustments();
@@ -216,6 +218,12 @@ export function AdjustmentsPage() {
       String(adj.id).includes(term)
     );
   });
+
+  // Paginación (10 solicitudes de ajuste por página)
+  const totalPages = Math.max(1, Math.ceil(filteredAdjustments.length / ITEMS_PER_PAGE));
+  const safePage = Math.min(page, totalPages);
+  const startIndex = (safePage - 1) * ITEMS_PER_PAGE;
+  const paginatedAdjustments = filteredAdjustments.slice(startIndex, startIndex + ITEMS_PER_PAGE);
 
   // Métricas para KPI cards
   const pendingCount = adjustments.filter((a) => a.estado === 'PENDIENTE' || a.estado === 'PENDIENTE_APROBACION').length;
@@ -482,7 +490,7 @@ export function AdjustmentsPage() {
               type="text"
               placeholder="Buscar por material, solicitante..."
               value={searchTerm}
-              onChange={(e) => setSearchTerm(e.target.value)}
+              onChange={(e) => { setSearchTerm(e.target.value); setPage(1); }}
               style={{
                 padding: '0.45rem 0.75rem 0.45rem 2rem',
                 backgroundColor: '#0f172a',
@@ -541,7 +549,7 @@ export function AdjustmentsPage() {
                 </tr>
               </thead>
               <tbody>
-                {filteredAdjustments.map((adj) => {
+                {paginatedAdjustments.map((adj) => {
                   const isPending = adj.estado === 'PENDIENTE' || adj.estado === 'PENDIENTE_APROBACION';
                   return (
                     <tr
@@ -676,6 +684,95 @@ export function AdjustmentsPage() {
           </div>
         )}
       </div>
+
+      {/* Footer de paginación */}
+      {!loading && filteredAdjustments.length > 0 && (
+        <div style={{
+          marginTop: '-0.75rem',
+          display: 'flex',
+          justifyContent: 'space-between',
+          alignItems: 'center',
+          flexWrap: 'wrap',
+          gap: '0.75rem',
+          fontSize: '0.8rem',
+          color: '#64748b',
+        }}>
+          <span>
+            Mostrando {startIndex + 1}–{Math.min(startIndex + ITEMS_PER_PAGE, filteredAdjustments.length)} de {filteredAdjustments.length} solicitudes
+          </span>
+
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem', flexWrap: 'wrap' }}>
+            <button
+              type="button"
+              id="btn-prev-adjustments-page"
+              onClick={() => setPage((p) => Math.max(1, p - 1))}
+              disabled={safePage === 1}
+              style={{
+                padding: '0.35rem 0.75rem',
+                borderRadius: '7px',
+                border: '1px solid #334155',
+                backgroundColor: '#111827',
+                color: safePage === 1 ? '#475569' : '#e2e8f0',
+                fontSize: '0.78rem',
+                fontWeight: '600',
+                cursor: safePage === 1 ? 'not-allowed' : 'pointer',
+                opacity: safePage === 1 ? 0.5 : 1,
+                transition: 'all 0.15s ease',
+              }}
+            >
+              ← Anterior
+            </button>
+
+            {Array.from({ length: totalPages }, (_, i) => i + 1).map((pageNum) => {
+              const active = pageNum === safePage;
+              return (
+                <button
+                  key={pageNum}
+                  type="button"
+                  aria-label={`Página ${pageNum}`}
+                  aria-current={active ? 'page' : undefined}
+                  onClick={() => setPage(pageNum)}
+                  style={{
+                    minWidth: '32px',
+                    padding: '0.35rem 0.55rem',
+                    borderRadius: '7px',
+                    border: `1px solid ${active ? 'rgba(56,189,248,0.5)' : '#334155'}`,
+                    backgroundColor: active ? 'rgba(56,189,248,0.15)' : '#111827',
+                    color: active ? '#38bdf8' : '#94a3b8',
+                    fontSize: '0.78rem',
+                    fontWeight: active ? '700' : '500',
+                    cursor: 'pointer',
+                    transition: 'all 0.15s ease',
+                  }}
+                >
+                  {pageNum}
+                </button>
+              );
+            })}
+
+            <button
+              type="button"
+              id="btn-next-adjustments-page"
+              onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+              disabled={safePage === totalPages}
+              style={{
+                padding: '0.35rem 0.75rem',
+                borderRadius: '7px',
+                border: '1px solid #334155',
+                backgroundColor: '#111827',
+                color: safePage === totalPages ? '#475569' : '#e2e8f0',
+                fontSize: '0.78rem',
+                fontWeight: '600',
+                cursor: safePage === totalPages ? 'not-allowed' : 'pointer',
+                opacity: safePage === totalPages ? 0.5 : 1,
+                transition: 'all 0.15s ease',
+              }}
+            >
+              Siguiente →
+            </button>
+          </div>
+        </div>
+      )}
 
       {/* Modal de Solicitud */}
       <AdjustmentModal
