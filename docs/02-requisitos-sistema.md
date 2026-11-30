@@ -632,9 +632,13 @@ def require_admin(current_user = Depends(get_current_user)):
 
 ### RNF-BD — Base de Datos y Transacciones
 
-#### RNF-BD-01: PostgreSQL 16 como Motor Único
+#### RNF-BD-01: PostgreSQL 16 como Motor Único en Entornos de Ejecución
 
-**Descripción:** El único motor de base de datos permitido es PostgreSQL 16 (`postgres:16-alpine`). No se permite SQLite, MySQL u otro motor en ningún entorno.
+**Descripción:** El único motor de base de datos permitido en **desarrollo, staging y producción** es PostgreSQL 16 (`postgres:16-alpine`). No se permite SQLite, MySQL u otro motor en ninguno de esos entornos.
+
+**Excepción intencional en pruebas automatizadas:** La suite de pruebas unitarias y de API del backend (`backend/tests/conftest.py`, mediante `aiosqlite`) utiliza **SQLite exclusivamente como base de datos efímera en memoria** para ejecutar tests rápidos sin depender de un contenedor PostgreSQL.
+
+**Riesgo conocido de la excepción:** El comportamiento de SQLite puede diferir del de PostgreSQL real (no soporta `CALL` a Stored Procedures, bloqueos `FOR UPDATE` ni la misma semántica de tipos y errores — como ya ocurrió en el Issue `#96`, donde una operación devolvía `500` en producción en lugar de `422`). Por esta razón, toda lógica dependiente de PostgreSQL o de los Stored Procedures debe verificarse también contra PostgreSQL real (`db-test` / pruebas de integración).
 
 **Justificación:** Se requieren características exclusivas de PostgreSQL para la implementación:
 - Stored Procedures con `LANGUAGE plpgsql` y `FOR UPDATE` (bloqueo pesimista).
