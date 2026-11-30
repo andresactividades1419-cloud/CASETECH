@@ -360,9 +360,9 @@ export function UsersPage() {
                     borderRadius: '9999px',
                     fontSize: '0.72rem',
                     fontWeight: '700',
-                    backgroundColor: isAdminRole ? 'rgba(168, 85, 247, 0.15)' : 'rgba(56, 189, 248, 0.15)',
-                    color: isAdminRole ? '#c084fc' : '#38bdf8',
-                    border: `1px solid ${isAdminRole ? 'rgba(168, 85, 247, 0.3)' : 'rgba(56, 189, 248, 0.3)'}`,
+                    backgroundColor: isAdminRole ? 'rgba(59, 130, 246, 0.12)' : 'rgba(56, 189, 248, 0.15)',
+                    color: isAdminRole ? '#93c5fd' : '#38bdf8',
+                    border: `1px solid ${isAdminRole ? 'rgba(59, 130, 246, 0.25)' : 'rgba(56, 189, 248, 0.3)'}`,
                   }}>
                     {isAdminRole ? '👑 ADMIN' : '🛠️ OPERARIO'}
                   </span>
