@@ -102,4 +102,32 @@ describe('ProvidersPage (directorio de proveedores)', () => {
     // Assert
     expect(screen.queryByRole('button', { name: /desactivar/i })).not.toBeInTheDocument();
   });
+
+  it('pagina los proveedores de a 10 por página', async () => {
+    // Arrange: 15 proveedores para validar 2 páginas (10 en la 1, 5 en la 2)
+    const muchosProveedores = Array.from({ length: 15 }, (_, i) => ({
+      ...proveedor,
+      id: i + 1,
+      nit: `9000000${String(i + 1).padStart(2, '0')}-1`,
+      nombre_empresa: `Proveedor ${i + 1}`,
+    }));
+    providersApi.getProviders.mockResolvedValue({ items: muchosProveedores, total: 15 });
+
+    const { user } = abrirPagina();
+
+    // Assert página 1: muestra del 1 al 10
+    expect(await screen.findByText('Proveedor 1')).toBeInTheDocument();
+    expect(screen.getByText('Proveedor 10')).toBeInTheDocument();
+    expect(screen.queryByText('Proveedor 11')).not.toBeInTheDocument();
+    expect(screen.getByText(/mostrando 1–10 de 15 proveedores/i)).toBeInTheDocument();
+
+    // Act: ir a la página 2
+    await user.click(screen.getByRole('button', { name: /siguiente/i }));
+
+    // Assert página 2: muestra del 11 al 15
+    expect(screen.getByText('Proveedor 11')).toBeInTheDocument();
+    expect(screen.getByText('Proveedor 15')).toBeInTheDocument();
+    expect(screen.queryByText('Proveedor 1')).not.toBeInTheDocument();
+    expect(screen.getByText(/mostrando 11–15 de 15 proveedores/i)).toBeInTheDocument();
+  });
 });

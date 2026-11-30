@@ -7,6 +7,8 @@ import providersApi from '../api/providersApi';
 import { useAuth } from '../context/AuthContext';
 import ProviderModal from '../components/providers/ProviderModal';
 
+const ITEMS_PER_PAGE = 10;
+
 export function ProvidersPage() {
   const { isAdmin } = useAuth();
 
@@ -15,6 +17,7 @@ export function ProvidersPage() {
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
   const [includeInactive, setIncludeInactive] = useState(false);
+  const [currentPage, setCurrentPage] = useState(1);
   const [error, setError] = useState(null);
   const [toast, setToast] = useState(null);
 
@@ -75,6 +78,16 @@ export function ProvidersPage() {
 
     return () => clearTimeout(timer);
   }, [fetchProviders]);
+
+  useEffect(() => {
+    setCurrentPage(1);
+  }, [search, includeInactive]);
+
+  // Paginación (10 proveedores por página)
+  const totalPages = Math.max(1, Math.ceil(providers.length / ITEMS_PER_PAGE));
+  const safePage = Math.min(currentPage, totalPages);
+  const startIndex = (safePage - 1) * ITEMS_PER_PAGE;
+  const paginatedProviders = providers.slice(startIndex, startIndex + ITEMS_PER_PAGE);
 
   const handleOpenCreate = () => {
     setSelectedProvider(null);
@@ -449,7 +462,7 @@ export function ProvidersPage() {
                 </tr>
               </thead>
               <tbody>
-                {providers.map((p) => (
+                {paginatedProviders.map((p) => (
                   <tr
                     key={p.id}
                     style={{
@@ -577,6 +590,94 @@ export function ProvidersPage() {
           </div>
         )}
       </div>
+
+      {/* Footer de paginación */}
+      {!loading && providers.length > 0 && (
+        <div style={{
+          display: 'flex',
+          justifyContent: 'space-between',
+          alignItems: 'center',
+          flexWrap: 'wrap',
+          gap: '0.75rem',
+          fontSize: '0.8rem',
+          color: '#64748b',
+        }}>
+          <span>
+            Mostrando {startIndex + 1}–{Math.min(startIndex + ITEMS_PER_PAGE, providers.length)} de {total} proveedores
+          </span>
+
+          <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem', flexWrap: 'wrap' }}>
+            <button
+              type="button"
+              id="btn-prev-page-providers"
+              onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
+              disabled={safePage === 1}
+              style={{
+                padding: '0.35rem 0.75rem',
+                borderRadius: '7px',
+                border: '1px solid #334155',
+                backgroundColor: '#111827',
+                color: safePage === 1 ? '#475569' : '#e2e8f0',
+                fontSize: '0.78rem',
+                fontWeight: '600',
+                cursor: safePage === 1 ? 'not-allowed' : 'pointer',
+                opacity: safePage === 1 ? 0.5 : 1,
+                transition: 'all 0.15s ease',
+              }}
+            >
+              ← Anterior
+            </button>
+
+            {Array.from({ length: totalPages }, (_, i) => i + 1).map((page) => {
+              const active = page === safePage;
+              return (
+                <button
+                  key={page}
+                  type="button"
+                  aria-label={`Página ${page}`}
+                  aria-current={active ? 'page' : undefined}
+                  onClick={() => setCurrentPage(page)}
+                  style={{
+                    minWidth: '32px',
+                    padding: '0.35rem 0.55rem',
+                    borderRadius: '7px',
+                    border: `1px solid ${active ? 'rgba(56,189,248,0.5)' : '#334155'}`,
+                    backgroundColor: active ? 'rgba(56,189,248,0.15)' : '#111827',
+                    color: active ? '#38bdf8' : '#94a3b8',
+                    fontSize: '0.78rem',
+                    fontWeight: active ? '700' : '500',
+                    cursor: 'pointer',
+                    transition: 'all 0.15s ease',
+                  }}
+                >
+                  {page}
+                </button>
+              );
+            })}
+
+            <button
+              type="button"
+              id="btn-next-page-providers"
+              onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
+              disabled={safePage === totalPages}
+              style={{
+                padding: '0.35rem 0.75rem',
+                borderRadius: '7px',
+                border: '1px solid #334155',
+                backgroundColor: '#111827',
+                color: safePage === totalPages ? '#475569' : '#e2e8f0',
+                fontSize: '0.78rem',
+                fontWeight: '600',
+                cursor: safePage === totalPages ? 'not-allowed' : 'pointer',
+                opacity: safePage === totalPages ? 0.5 : 1,
+                transition: 'all 0.15s ease',
+              }}
+            >
+              Siguiente →
+            </button>
+          </div>
+        </div>
+      )}
 
       {/* Modal de Creación / Edición */}
       <ProviderModal
