@@ -185,9 +185,9 @@ export function MaterialsPage() {
               alignItems: 'center',
               gap: '0.5rem',
               padding: '0.75rem 1.25rem',
-              backgroundColor: '#1e293b',
-              color: '#c084fc',
-              border: '1px solid rgba(192, 132, 252, 0.35)',
+              backgroundColor: '#1f2937',
+              color: '#38bdf8',
+              border: '1px solid #374151',
               borderRadius: '10px',
               fontWeight: '700',
               fontSize: '0.9rem',
@@ -196,12 +196,12 @@ export function MaterialsPage() {
               transition: 'all 0.15s ease',
             }}
             onMouseEnter={(e) => {
-              e.currentTarget.style.backgroundColor = 'rgba(192, 132, 252, 0.15)';
-              e.currentTarget.style.borderColor = '#c084fc';
+              e.currentTarget.style.backgroundColor = '#1e293b';
+              e.currentTarget.style.borderColor = '#38bdf8';
             }}
             onMouseLeave={(e) => {
-              e.currentTarget.style.backgroundColor = '#1e293b';
-              e.currentTarget.style.borderColor = 'rgba(192, 132, 252, 0.35)';
+              e.currentTarget.style.backgroundColor = '#1f2937';
+              e.currentTarget.style.borderColor = '#374151';
             }}
           >
             <span style={{ fontSize: '1.1rem' }}>⚖️</span>
