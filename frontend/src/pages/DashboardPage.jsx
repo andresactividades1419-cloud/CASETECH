@@ -350,9 +350,9 @@ export function DashboardPage() {
               fontWeight: '700',
               padding: '0.25rem 0.65rem',
               borderRadius: '9999px',
-              backgroundColor: isAdmin ? 'rgba(168, 85, 247, 0.2)' : 'rgba(16, 185, 129, 0.2)',
-              color: isAdmin ? '#c084fc' : '#34d399',
-              border: isAdmin ? '1px solid rgba(168, 85, 247, 0.4)' : '1px solid rgba(16, 185, 129, 0.4)',
+              backgroundColor: isAdmin ? 'rgba(59, 130, 246, 0.12)' : 'rgba(16, 185, 129, 0.2)',
+              color: isAdmin ? '#93c5fd' : '#34d399',
+              border: isAdmin ? '1px solid rgba(59, 130, 246, 0.25)' : '1px solid rgba(16, 185, 129, 0.4)',
             }}>
               {user?.rol || (isAdmin ? 'ADMINISTRADOR' : 'OPERARIO')}
             </span>
