@@ -20,7 +20,7 @@ from datetime import date
 from fastapi import APIRouter, Depends, Query, status
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.api.deps import CurrentUser, get_db
+from app.api.deps import AdminUser, CurrentUser, get_db
 from app.schemas.order import (
     OrderCreate,
     OrderListResponse,
@@ -28,8 +28,12 @@ from app.schemas.order import (
     OrderResponse,
     OrderStatusUpdate,
 )
-from app.schemas.product_type import ProductTypeListResponse
-from app.services import order_service
+from app.schemas.product_type import (
+    ProductTypeCreate,
+    ProductTypeListResponse,
+    ProductTypeResponse,
+)
+from app.services import order_service, recipe_service
 
 router = APIRouter()
 
@@ -277,3 +281,31 @@ async def list_product_types(
     Expone el catálogo de tipos de casetón activos para el frontend.
     """
     return await order_service.get_product_types(db=db)
+
+
+@product_types_router.post(
+    "/",
+    response_model=ProductTypeResponse,
+    status_code=status.HTTP_201_CREATED,
+    summary="Crear nuevo producto con su receta BOM",
+    description=(
+        "Registra un producto nuevo en el catálogo y crea todas sus líneas de receta BOM "
+        "en una sola transacción. **Requiere rol ADMINISTRADOR.**"
+    ),
+    responses={
+        201: {"description": "Producto y receta creados exitosamente."},
+        401: {"description": "No autenticado."},
+        403: {"description": "Se requiere rol ADMINISTRADOR."},
+        404: {"description": "Alguno de los materiales no existe."},
+        409: {"description": "Ya existe un producto con ese nombre."},
+    },
+)
+async def create_product_type(
+    product_in: ProductTypeCreate,
+    _admin: AdminUser,
+    db: AsyncSession = Depends(get_db),
+) -> ProductTypeResponse:
+    """Crea un producto nuevo y su receta BOM completa en una sola transacción."""
+    return await recipe_service.create_product_type_with_recipe(
+        db=db, data=product_in
+    )

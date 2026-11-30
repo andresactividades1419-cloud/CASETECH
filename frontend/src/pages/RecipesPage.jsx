@@ -11,6 +11,8 @@ import recipesApi from '../api/recipesApi';
 import materialsApi from '../api/materialsApi';
 import productTypesApi from '../api/productTypesApi';
 import RecipeModal from '../components/recipes/RecipeModal';
+import NewRecipeModal from '../components/recipes/NewRecipeModal';
+import { openModalButtonStyle } from '../styles/buttons';
 
 function Toast({ toast, onDismiss }) {
   if (!toast) return null;
@@ -41,6 +43,7 @@ export function RecipesPage() {
   const [toast, setToast] = useState(null);
 
   const [modalOpen, setModalOpen] = useState(false);
+  const [newRecipeModalOpen, setNewRecipeModalOpen] = useState(false);
   const [recipeToEdit, setRecipeToEdit] = useState(null);
   const [deletingId, setDeletingId] = useState(null);
   const [confirmDeleteId, setConfirmDeleteId] = useState(null);
@@ -125,20 +128,25 @@ export function RecipesPage() {
             Configura qué materiales y en qué cantidad lleva cada tipo de casetón. El motor de producción usa estos datos para descontar el inventario automáticamente.
           </p>
         </div>
-        {activeTipoId && (
+        <div style={{ display: 'flex', gap: '0.75rem', flexWrap: 'wrap' }}>
           <button
-            onClick={handleOpenCreate}
-            style={{
-              display: 'flex', alignItems: 'center', gap: '0.5rem', padding: '0.75rem 1.25rem',
-              backgroundColor: '#2563eb', color: '#ffffff', border: 'none', borderRadius: '10px',
-              fontWeight: '700', fontSize: '0.9rem', cursor: 'pointer',
-              boxShadow: '0 4px 14px rgba(37, 99, 235, 0.4)', whiteSpace: 'nowrap',
-            }}
+            id="btn-nueva-receta"
+            onClick={() => setNewRecipeModalOpen(true)}
+            style={{ ...openModalButtonStyle, whiteSpace: 'nowrap' }}
           >
-            <span>➕</span>
-            <span>Agregar Material</span>
+            <span>🧾</span>
+            <span>Nueva Receta</span>
           </button>
-        )}
+          {activeTipoId && (
+            <button
+              onClick={handleOpenCreate}
+              style={{ ...openModalButtonStyle, whiteSpace: 'nowrap' }}
+            >
+              <span>➕</span>
+              <span>Agregar Material</span>
+            </button>
+          )}
+        </div>
       </div>
 
       {/* Tabs por tipo de caseton */}
@@ -254,6 +262,17 @@ export function RecipesPage() {
         tipoCasetonNombre={activeTipo?.nombre || ''}
         materials={materials.filter((m) => !recipes.some((r) => r.material_id === m.id))}
         recipeToEdit={recipeToEdit}
+      />
+
+      <NewRecipeModal
+        isOpen={newRecipeModalOpen}
+        onClose={() => setNewRecipeModalOpen(false)}
+        onSuccess={(created) => {
+          showToast(`Producto "${created.nombre}" y su receta creados correctamente.`);
+          fetchTiposYMateriales();
+          setActiveTipoId(created.id);
+        }}
+        materials={materials}
       />
     </div>
   );
