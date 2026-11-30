@@ -81,7 +81,8 @@ async def get_stock_movements_endpoint(
     summary="Exportar movimientos de Kardex a formato CSV (HU06, RF12)",
     description=(
         "Genera un archivo CSV con codificación UTF-8 con BOM del historial de movimientos de inventario. "
-        "Permite aplicar los mismos filtros que la consulta visual."
+        "Permite aplicar los mismos filtros que la consulta visual. "
+        "**Exclusivo para rol ADMINISTRADOR.**"
     ),
     responses={
         200: {
@@ -89,11 +90,12 @@ async def get_stock_movements_endpoint(
             "content": {"text/csv": {}},
         },
         401: {"description": "No autenticado."},
+        403: {"description": "Acceso denegado: se requiere el rol ADMINISTRADOR."},
     },
 )
 async def export_stock_movements_csv_endpoint(
     db: DBSession,
-    current_user: CurrentUser,
+    _admin: AdminUser,
     tipo_movimiento: str | None = Query(
         None,
         description="Filtrar por tipo (INGRESO_COMPRA, DESCUENTO_PRODUCCION, AJUSTE_APROBADO)",

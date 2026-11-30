@@ -7,7 +7,7 @@ directo en la base de datos — este servicio expone esa gestión vía API.
 """
 
 from fastapi import HTTPException, status
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
@@ -15,6 +15,7 @@ from sqlalchemy.orm import selectinload
 from app.models.material import Material
 from app.models.product_type import ProductType
 from app.models.recipe import Recipe
+from app.schemas.product_type import ProductTypeCreate, ProductTypeResponse
 from app.schemas.recipe import (
     RecipeCreate,
     RecipeListResponse,
@@ -153,3 +154,71 @@ async def delete_recipe(db: AsyncSession, recipe_id: int) -> None:
 
     await db.delete(recipe)
     await db.commit()
+
+
+async def create_product_type_with_recipe(
+    db: AsyncSession, data: ProductTypeCreate
+) -> ProductTypeResponse:
+    """
+    Crea un nuevo producto (tipos_caseton) y todas sus líneas de receta BOM
+    en una sola transacción atómica (Issue #99).
+    """
+    nombre_limpio = data.nombre.strip()
+    desc_limpia = data.descripcion.strip() if data.descripcion else None
+
+    existing = (
+        await db.execute(
+            select(ProductType).where(
+                func.lower(ProductType.nombre) == nombre_limpio.lower()
+            )
+        )
+    ).scalar_one_or_none()
+    if existing is not None:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail=f"Ya existe un producto registrado con el nombre '{nombre_limpio}'.",
+        )
+
+    material_ids = [item.material_id for item in data.materiales]
+    found_materials = (
+        (await db.execute(select(Material).where(Material.id.in_(material_ids))))
+        .scalars()
+        .all()
+    )
+    found_ids = {m.id for m in found_materials}
+    missing_ids = [mid for mid in material_ids if mid not in found_ids]
+    if missing_ids:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail=f"Material con id={missing_ids[0]} no encontrado.",
+        )
+
+    new_tipo = ProductType(
+        nombre=nombre_limpio,
+        descripcion=desc_limpia or None,
+        activo=True,
+    )
+
+    try:
+        db.add(new_tipo)
+        await db.flush()
+
+        for item in data.materiales:
+            db.add(
+                Recipe(
+                    tipo_caseton_id=new_tipo.id,
+                    material_id=item.material_id,
+                    cantidad_por_unidad=item.cantidad_por_unidad,
+                )
+            )
+
+        await db.commit()
+    except IntegrityError as exc:
+        await db.rollback()
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail=f"Ya existe un producto registrado con el nombre '{nombre_limpio}'.",
+        ) from exc
+
+    await db.refresh(new_tipo)
+    return ProductTypeResponse.model_validate(new_tipo)

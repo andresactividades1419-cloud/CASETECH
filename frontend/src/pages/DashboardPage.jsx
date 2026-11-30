@@ -350,9 +350,9 @@ export function DashboardPage() {
               fontWeight: '700',
               padding: '0.25rem 0.65rem',
               borderRadius: '9999px',
-              backgroundColor: isAdmin ? 'rgba(168, 85, 247, 0.2)' : 'rgba(100, 116, 139, 0.16)',
-              color: isAdmin ? '#c084fc' : '#94a3b8',
-              border: isAdmin ? '1px solid rgba(168, 85, 247, 0.4)' : '1px solid rgba(148, 163, 184, 0.25)',
+              backgroundColor: isAdmin ? 'rgba(59, 130, 246, 0.12)' : 'rgba(100, 116, 139, 0.16)',
+              color: isAdmin ? '#93c5fd' : '#94a3b8',
+              border: isAdmin ? '1px solid rgba(59, 130, 246, 0.25)' : '1px solid rgba(148, 163, 184, 0.25)',
             }}>
               {user?.rol || (isAdmin ? 'ADMINISTRADOR' : 'OPERARIO')}
             </span>
@@ -731,30 +731,32 @@ export function DashboardPage() {
                 <option value="DEVOLUCION_CANCELACION">Devoluciones</option>
               </select>
 
-              <button
-                id="btn-export-kardex-csv"
-                onClick={handleExportKardexCsv}
-                disabled={exportingKardexCsv}
-                style={{
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  gap: '0.35rem',
-                  padding: '0.4rem 0.85rem',
-                  backgroundColor: '#2563eb',
-                  color: '#ffffff',
-                  border: 'none',
-                  borderRadius: '6px',
-                  fontSize: '0.8rem',
-                  fontWeight: '600',
-                  cursor: exportingKardexCsv ? 'wait' : 'pointer',
-                  transition: 'background-color 0.15s ease',
-                }}
-                onMouseEnter={(e) => { if (!exportingKardexCsv) e.currentTarget.style.backgroundColor = '#1d4ed8'; }}
-                onMouseLeave={(e) => { if (!exportingKardexCsv) e.currentTarget.style.backgroundColor = '#2563eb'; }}
-              >
-                <span>📥</span>
-                <span>{exportingKardexCsv ? 'Descargando...' : 'Exportar Kardex CSV'}</span>
-              </button>
+              {isAdmin && (
+                <button
+                  id="btn-export-kardex-csv"
+                  onClick={handleExportKardexCsv}
+                  disabled={exportingKardexCsv}
+                  style={{
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: '0.35rem',
+                    padding: '0.4rem 0.85rem',
+                    backgroundColor: '#2563eb',
+                    color: '#ffffff',
+                    border: 'none',
+                    borderRadius: '6px',
+                    fontSize: '0.8rem',
+                    fontWeight: '600',
+                    cursor: exportingKardexCsv ? 'wait' : 'pointer',
+                    transition: 'background-color 0.15s ease',
+                  }}
+                  onMouseEnter={(e) => { if (!exportingKardexCsv) e.currentTarget.style.backgroundColor = '#1d4ed8'; }}
+                  onMouseLeave={(e) => { if (!exportingKardexCsv) e.currentTarget.style.backgroundColor = '#2563eb'; }}
+                >
+                  <span>📥</span>
+                  <span>{exportingKardexCsv ? 'Descargando...' : 'Exportar Kardex CSV'}</span>
+                </button>
+              )}
             </div>
           ) : (
             <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', flexWrap: 'wrap' }}>
