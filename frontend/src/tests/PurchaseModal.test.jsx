@@ -1,4 +1,4 @@
-import { render, screen } from '@testing-library/react';
+import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import PurchaseModal from '../components/purchases/PurchaseModal';
@@ -109,6 +109,11 @@ describe('PurchaseModal (registro de compras)', () => {
     const user = userEvent.setup();
     render(<PurchaseModal isOpen onClose={vi.fn()} onSuccess={vi.fn()} />);
     await screen.findByRole('option', { name: /cemento gris/i });
+    // ¿Qué? Espera a que el modal mueva el foco al campo Proveedor (lo hace 80 ms después de abrir).
+    // ¿Para qué? Si ese salto de foco ocurre mientras user.type escribe, el resto de los dígitos
+    //            cae en otro campo y el total no da $50.000: el test fallaba a veces (CI de develop).
+    // ¿Impacto? El test deja de depender de la velocidad de la máquina.
+    await waitFor(() => expect(screen.getByLabelText(/proveedor/i)).toHaveFocus());
 
     // Act
     await user.type(screen.getByLabelText('Cantidad de la línea 1'), '10');
