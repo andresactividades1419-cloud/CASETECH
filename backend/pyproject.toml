@@ -123,9 +123,11 @@ concurrency = ["greenlet", "thread"]
 # Cierre semana 5 (2026-11-27): el CI midió 76.93 % → umbral 76 (piso de la semana: 60).
 # Cierre semana 6 (2026-11-28): el CI midió 76.96 % → umbral 76 (piso de la semana: 70).
 # Cierre semana 7 (2026-11-29): el CI midió 77.10 % → umbral 77 (piso de la semana: 75).
-# Los tests de integración (tests/integration) se saltan en el CI y no cuentan aquí.
+# Cierre semana 8 (2026-11-30): el CI midió 88.80 % → umbral 88 (piso de la semana: 80).
+# Este número es el del job "Backend CI" (SQLite). Los tests de tests/integration corren
+# aparte, en el job "Integration CI" contra PostgreSQL real, y su cobertura no se suma aquí.
 # ¿Impacto? Si la cobertura baja de este valor, pytest (local y en CI) falla.
-fail_under = 77
+fail_under = 88
 
 # ============================================================
 # MyPy — Type checking

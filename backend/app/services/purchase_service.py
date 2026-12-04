@@ -170,10 +170,16 @@ async def create_purchase(
             )
 
         if not material.activo:
+            # ¿Qué? Se guarda el nombre ANTES de deshacer la transacción.
+            # ¿Para qué? Un rollback() expira todos los objetos: leer material.nombre
+            #   después obliga a consultar la base fuera del contexto asíncrono y
+            #   lanza MissingGreenlet (HTTP 500 en vez del 422 documentado).
+            # ¿Impacto? Comprar un material inactivo responde 422 con su nombre.
+            nombre_material = material.nombre
             await db.rollback()
             raise HTTPException(
                 status_code=status.HTTP_422_UNPROCESSABLE_CONTENT,
-                detail=f"La materia prima '{material.nombre}' está inactiva. No se puede abastecer.",
+                detail=f"La materia prima '{nombre_material}' está inactiva. No se puede abastecer.",
             )
 
         cant_decimal = Decimal(str(item.cantidad))
