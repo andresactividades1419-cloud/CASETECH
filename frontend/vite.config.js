@@ -45,9 +45,10 @@ export default defineConfig({
       // Cierre semana 5 (2026-11-27): el CI midió 66.53 % → umbral 66 (piso de la semana: 60).
       // Cierre semana 6 (2026-11-28): el CI midió 73.22 % → umbral 73 (piso de la semana: 70).
       // Cierre semana 7 (2026-11-29): el CI midió 76.21 % → umbral 76 (piso de la semana: 75).
+      // Cierre semana 8 (2026-11-30): el CI midió 89.31 % → umbral 89 (piso de la semana: 80).
       // Ojo: en Windows (archivos con fin de línea CRLF) la misma suite marca un % más
       // alto que en CI (LF). El número oficial es siempre el del CI.
-      thresholds: { lines: 76, statements: 76, functions: 0, branches: 0 },
+      thresholds: { lines: 89, statements: 89, functions: 0, branches: 0 },
     },
   },
 });

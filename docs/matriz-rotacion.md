@@ -14,9 +14,9 @@ Reglas:
 
 | Integrante (usuario GitHub) | S1 | S2 | S3 | S4 | S5 | S6 | S7 | S8 | S9 |
 |---|---|---|---|---|---|---|---|---|---|
-| @andres141918-prog | E2E | API | Front: ProtectedRoute + menú por rol | Front (contrato que consume el frontend) | E2E: estados simulados con page.route (+ cliente HTTP con MSW) | BD: Stored Procedures contra PostgreSQL (+ montaje de la BD de pruebas) | E2E: acceso (login, rol, bloqueo) + base de la suite | | |
-| @javieburgossepul-cpu | E2E | Front | Front: OrderModal (+ responsable del backend ≥ 40 %) | E2E (seguridad y contrato de errores) | API: dependencia del reloj | BD: restricciones de las tablas materiales y proveedores | E2E: pedido → producción | | |
-| @oscark2209 | E2E | E2E (CI con umbral) | Front: LoginPage | API (recurso principal: pedidos) | BD: sesión de base de datos como dependencia | API: pedidos contra PostgreSQL real | E2E: compra de material (+ cobertura del frontend) | | |
+| @andres141918-prog | E2E | API | Front: ProtectedRoute + menú por rol | Front (contrato que consume el frontend) | E2E: estados simulados con page.route (+ cliente HTTP con MSW) | BD: Stored Procedures contra PostgreSQL (+ montaje de la BD de pruebas) | E2E: acceso (login, rol, bloqueo) + base de la suite | E2E / CI: pipeline completo (integración y E2E en el CI) | |
+| @javieburgossepul-cpu | E2E | Front | Front: OrderModal (+ responsable del backend ≥ 40 %) | E2E (seguridad y contrato de errores) | API: dependencia del reloj | BD: restricciones de las tablas materiales y proveedores | E2E: pedido → producción | Front: cobertura de modales y Recetas | |
+| @oscark2209 | E2E | E2E (CI con umbral) | Front: LoginPage | API (recurso principal: pedidos) | BD: sesión de base de datos como dependencia | API: pedidos contra PostgreSQL real | E2E: compra de material (+ cobertura del frontend) | BD / Integración: cobertura del backend + integración sin skipped en el CI | |
 
 > **Excepción S2**: en S1 los tres integrantes trabajaron en E2E. Con un grupo de 3 (Front, API y E2E) es inevitable que una persona repita E2E en S2. La asume @oscark2209 con el montaje del CI con umbral (`.github/workflows/tests.yml`), que es un entregable distinto al test Playwright de S1. Según la regla de rotación, en S3–S5 debe pasar por Front, API y BD antes de volver a E2E.
 
@@ -86,6 +86,17 @@ S7 no cuenta para la rotación. Primero se fusiona la base de la suite; después
 | @javieburgossepul-cpu | **Pedido → producción** (lo que se fabrica y se vende) | `test/week-07-e2e-orders` | 3 E2E: pedido por el formulario hasta `EN_PRODUCCION`, déficit de materiales visible, doble clic en "Registrar Pedido" con el `POST` retrasado (sin defecto: un solo pedido) + mutante (sin `submitting`, 2 pedidos) — PR #157 |
 | @oscark2209 | **Compra de material** (mueve dinero e inventario) | `test/week-07-e2e-purchases` | 3 E2E: la compra sube el stock exacto, el proveedor desactivado no aparece, doble clic en "Confirmar Compra" con el `POST` retrasado (sin defecto: una sola compra) + mutante (sin `submitting`, 2 compras). Hallazgo corregido: etiquetas del formulario de compras sin `htmlFor` y campos de línea sin nombre accesible. 12 tests de `RecipeModal` (0 % → 100 %) — PR #156 |
 
+### Ramas de trabajo S8 (desde `develop`) — CI completo y calidad de la suite (meta: 80 %)
+
+| Integrante | Capa | Rama | Entregable |
+|---|---|---|---|
+| @andres141918-prog | E2E / CI | `ci/week-08-pipeline-jobs` | Jobs nuevos `Integration CI (PostgreSQL real, 0 skipped)` y `E2E CI (Playwright)`; reportes de cobertura y de Playwright como artefactos (14 días); `pipefail` para que un test fallido de integración ponga el job en rojo — PR #199 |
+| @javieburgossepul-cpu | Front | `test/week-08-front-coverage` | 54 tests en 5 archivos (`ErrorBoundary`, `RecipesPage`, `RecipePreviewModal`, `PurchaseModal`, `MaterialModal`) con 5 mutantes — PR #201 |
+| @oscark2209 | BD / Integración | `test/week-08-back-coverage-integration` | 36 tests de API (materiales y compras, usuarios, proveedores, dashboard, ajustes). Hallazgo corregido: comprar un material inactivo daba **500** (lectura después de `rollback()`), ahora 422 — PR #203 |
+| @andres141918-prog | Cierre | `chore/week-08-close-thresholds` | Umbrales 89/88; arreglo de un test intermitente de `PurchaseModal` (el salto de foco a los 80 ms caía en medio de `user.type`: fallaba 8 de 12 veces, ahora 12 de 12) |
+
+**Artefactos del CI** (pestaña *Actions* → ejecución → *Artifacts*): `cobertura-backend` (XML + HTML), `cobertura-frontend`, `registro-integracion`, `reporte-playwright`.
+
 ## Cobertura semanal
 
 Anota la cobertura real al cerrar cada semana. El umbral de la semana siguiente es el mayor entre el piso del plan y este valor, redondeado hacia abajo.
@@ -99,6 +110,7 @@ Anota la cobertura real al cerrar cada semana. El umbral de la semana siguiente 
 | S5 | 66.53% | 76.93% | Front: 66% · Back: 76% — el frontend todavía no alcanza el piso de S6 (70 %): faltan ~3.5 puntos |
 | S6 | 73.22% | 76.96% | Front: 73% · Back: 76% — los dos superan el piso de S6 (70 %). Para S7 (75 %) al frontend le faltan ~1.8 puntos; para S8 (80 %) faltan ~6.8 (front) y ~3 (back). Medido **sin** `TEST_DATABASE_URL` (los 21 tests de integración se saltan en el CI) |
 | S7 | 76.21% | 77.10% | Front: 76% · Back: 77% — los dos superan el piso de S7 (75 %). **Margen muy chico** (0.21 front, 0.10 back): todo código nuevo debe traer sus tests. Para S8 (80 %) faltan ~3.8 (front) y ~2.9 (back). E2E: 80/80 con `--repeat-each=5` en paralelo (los 3 flujos) y `@carrera` reproduce #154 |
+| S8 | 89.31% | 88.80% | Front: 89% · Back: 88% — los dos superan el piso de S8-S9 (80 %), condición para sustentar. El CI ahora corre también los 23 tests de integración contra PostgreSQL real (0 skipped) y los 16 E2E con Playwright. Escritos en total: 325 tests (441 ejecuciones en el CI) |
 
 ## Registro de vocero aleatorio
 
