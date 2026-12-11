@@ -16,9 +16,14 @@ class RecipeCreate(BaseModel):
 
     tipo_caseton_id: int = Field(..., gt=0, description="ID del tipo de casetón.")
     material_id: int = Field(..., gt=0, description="ID del material/insumo.")
+    # ¿Qué? max_digits/decimal_places iguales a la columna NUMERIC(10,4).
+    # ¿Para qué? Un número que no cabe en la columna daba 500 en PostgreSQL; así es 422.
+    # ¿Impacto? Las cantidades válidas (hasta 999999.9999) no cambian.
     cantidad_por_unidad: Decimal = Field(
         ...,
         gt=0,
+        max_digits=10,
+        decimal_places=4,
         description="Cantidad de material consumida por cada unidad de casetón fabricada.",
         examples=[Decimal("2.5000")],
     )
@@ -30,6 +35,8 @@ class RecipeUpdate(BaseModel):
     cantidad_por_unidad: Decimal = Field(
         ...,
         gt=0,
+        max_digits=10,
+        decimal_places=4,
         description="Nueva cantidad de material consumida por cada unidad de casetón.",
     )
 

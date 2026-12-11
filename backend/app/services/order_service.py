@@ -617,6 +617,7 @@ async def preview_order_recipe(
                 stock_actual=stock_act,
                 deficit=deficit,
                 suficiente=suficiente,
+                stock_minimo=float(material_row.stock_minimo),
                 cantidad_requerida=total_req,
                 stock_disponible=stock_act,
             )

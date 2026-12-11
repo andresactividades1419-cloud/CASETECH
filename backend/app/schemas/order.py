@@ -201,6 +201,14 @@ class RecipePreviewItem(BaseModel):
         ..., description="Indica si hay suficiente stock para cubrir el pedido."
     )
 
+    # ¿Qué? Stock mínimo configurado para el material.
+    # ¿Para qué? Que la pantalla sugiera cuánto comprar cuando hay déficit (lo que falta
+    #            para producir + el stock mínimo + un margen), sin otra llamada al API.
+    # ¿Impacto? Campo nuevo y opcional: las pantallas que no lo usan siguen igual.
+    stock_minimo: float | None = Field(
+        default=None, description="Stock mínimo configurado para el material."
+    )
+
     # Campos opcionales para compatibilidad con develop
     cantidad_requerida: float | None = None
     stock_disponible: float | None = None
