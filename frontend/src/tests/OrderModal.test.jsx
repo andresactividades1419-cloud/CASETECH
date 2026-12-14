@@ -139,23 +139,31 @@ describe('OrderModal (formulario "Nuevo Pedido")', () => {
     expect(onClose).toHaveBeenCalledTimes(1);
   });
 
-  it('deshabilita el botón y muestra error si observaciones supera 200 palabras', async () => {
+  // Revisión del proyecto (#209): observaciones en CARACTERES (1000), igual que el backend.
+  it('no deja escribir más de 1000 caracteres en observaciones', async () => {
     // Arrange
     const { user } = abrirModal();
     await screen.findByRole('option', { name: 'Lona' });
     await llenarPedidoValido(user);
-    const textoLargo = Array.from({ length: 201 }, () => 'ok').join(' ');
+    const campo = screen.getByLabelText(/observaciones/i);
 
-    // Act
-    await user.click(screen.getByLabelText(/observaciones/i));
-    await user.paste(textoLargo);
+    // Act: se intenta pegar 1200 caracteres
+    await user.click(campo);
+    await user.paste('x'.repeat(1200));
 
-    // Assert
-    expect(screen.getByText('201 / 200 palabras')).toBeInTheDocument();
-    expect(
-      screen.getByText(/las observaciones no pueden superar las 200 palabras/i),
-    ).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /registrar pedido/i })).toBeDisabled();
+    // Assert: el campo se queda en 1000 y el pedido se puede registrar
+    expect(campo.value).toHaveLength(1000);
+    expect(screen.getByText('1000 / 1000 caracteres')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /registrar pedido/i })).toBeEnabled();
+  });
+
+  it('muestra los tipos de casetón en orden alfabético y limita el cliente a 255', async () => {
+    abrirModal();
+    await screen.findByRole('option', { name: 'Lona' });
+
+    const tipos = screen.getAllByRole('option').slice(1).map((o) => o.textContent);
+    expect(tipos).toEqual(['Guadua', 'Lona']);
+    expect(screen.getByLabelText(/cliente/i)).toHaveAttribute('maxLength', '255');
   });
 });
 
