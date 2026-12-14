@@ -12,7 +12,9 @@ import materialsApi from '../api/materialsApi';
 import productTypesApi from '../api/productTypesApi';
 import RecipeModal from '../components/recipes/RecipeModal';
 import NewRecipeModal from '../components/recipes/NewRecipeModal';
+import { ActionsMenu } from '../components/common/ActionsMenu';
 import { openModalButtonStyle } from '../styles/buttons';
+import { sortOptions } from '../utils/sortList';
 
 function Toast({ toast, onDismiss }) {
   if (!toast) return null;
@@ -59,10 +61,12 @@ export function RecipesPage() {
         productTypesApi.getProductTypes(),
         materialsApi.getMaterials({ limit: 200, activo: true }),
       ]);
-      setProductTypes(tiposData.items || []);
-      setMaterials(materialesData.items || []);
-      if (!activeTipoId && tiposData.items?.length > 0) {
-        setActiveTipoId(tiposData.items[0].id);
+      const sortedTipos = sortOptions(tiposData.items || [], (t) => t.nombre);
+      const sortedMaterials = sortOptions(materialesData.items || [], (m) => m.nombre);
+      setProductTypes(sortedTipos);
+      setMaterials(sortedMaterials);
+      if (!activeTipoId && sortedTipos.length > 0) {
+        setActiveTipoId(sortedTipos[0].id);
       }
     } catch (err) {
       console.error('Error al cargar tipos de caseton y materiales:', err);
@@ -77,7 +81,7 @@ export function RecipesPage() {
       setLoading(true);
       setError(null);
       const data = await recipesApi.getRecipes({ tipo_caseton_id: tipoId });
-      setRecipes(data.items || []);
+      setRecipes(sortOptions(data.items || [], (r) => r.material_nombre));
     } catch (err) {
       console.error('Error al cargar recetas:', err);
       setError('No se pudo cargar la receta de este tipo de casetón.');
@@ -213,38 +217,40 @@ export function RecipesPage() {
                     <td style={{ padding: '1rem 1.25rem', color: '#38bdf8', fontWeight: '700' }}>{Number(r.cantidad_por_unidad)}</td>
                     <td style={{ padding: '1rem 1.25rem', color: '#94a3b8' }}>{r.unidad_medida}</td>
                     <td style={{ padding: '1rem 1.25rem', textAlign: 'right' }}>
-                      <div style={{ display: 'flex', gap: '0.5rem', justifyContent: 'flex-end' }}>
-                        <button
-                          onClick={() => handleOpenEdit(r)}
-                          style={{ padding: '0.4rem 0.75rem', backgroundColor: 'rgba(56,189,248,0.12)', color: '#38bdf8', border: '1px solid rgba(56,189,248,0.3)', borderRadius: '6px', fontSize: '0.8rem', cursor: 'pointer', fontWeight: '600' }}
-                        >
-                          ✏️ Editar
-                        </button>
-                        {confirmDeleteId === r.id ? (
-                          <>
-                            <button
-                              onClick={() => handleDelete(r.id)}
-                              disabled={deletingId === r.id}
-                              style={{ padding: '0.4rem 0.75rem', backgroundColor: '#ef4444', color: '#fff', border: 'none', borderRadius: '6px', fontSize: '0.8rem', cursor: 'pointer', fontWeight: '600' }}
-                            >
-                              {deletingId === r.id ? '...' : 'Confirmar'}
-                            </button>
-                            <button
-                              onClick={() => setConfirmDeleteId(null)}
-                              style={{ padding: '0.4rem 0.75rem', backgroundColor: 'transparent', color: '#94a3b8', border: '1px solid #334155', borderRadius: '6px', fontSize: '0.8rem', cursor: 'pointer' }}
-                            >
-                              Cancelar
-                            </button>
-                          </>
-                        ) : (
+                      {confirmDeleteId === r.id ? (
+                        <div style={{ display: 'flex', gap: '0.5rem', justifyContent: 'flex-end' }}>
                           <button
-                            onClick={() => setConfirmDeleteId(r.id)}
-                            style={{ padding: '0.4rem 0.75rem', backgroundColor: 'rgba(239,68,68,0.12)', color: '#f87171', border: '1px solid rgba(239,68,68,0.3)', borderRadius: '6px', fontSize: '0.8rem', cursor: 'pointer', fontWeight: '600' }}
+                            onClick={() => handleDelete(r.id)}
+                            disabled={deletingId === r.id}
+                            style={{ padding: '0.4rem 0.75rem', backgroundColor: '#ef4444', color: '#fff', border: 'none', borderRadius: '6px', fontSize: '0.8rem', cursor: 'pointer', fontWeight: '600' }}
                           >
-                            🗑️ Quitar
+                            {deletingId === r.id ? '...' : 'Confirmar'}
                           </button>
-                        )}
-                      </div>
+                          <button
+                            onClick={() => setConfirmDeleteId(null)}
+                            style={{ padding: '0.4rem 0.75rem', backgroundColor: 'transparent', color: '#94a3b8', border: '1px solid #334155', borderRadius: '6px', fontSize: '0.8rem', cursor: 'pointer' }}
+                          >
+                            Cancelar
+                          </button>
+                        </div>
+                      ) : (
+                        <ActionsMenu
+                          label={`Acciones de ${r.material_nombre}`}
+                          items={[
+                            {
+                              label: 'Editar cantidad',
+                              icon: '✏️',
+                              onClick: () => handleOpenEdit(r),
+                            },
+                            {
+                              label: 'Quitar de la receta',
+                              icon: '🗑️',
+                              variant: 'danger',
+                              onClick: () => setConfirmDeleteId(r.id),
+                            },
+                          ]}
+                        />
+                      )}
                     </td>
                   </tr>
                 ))}

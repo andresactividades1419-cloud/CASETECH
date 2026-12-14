@@ -62,13 +62,14 @@ describe('RecipesPage (Recetas BOM)', () => {
     recipesApi.getRecipes.mockResolvedValue({ items: [recetaLona] });
   });
 
-  it('muestra las pestañas de tipos y carga la receta del primero', async () => {
+  it('muestra las pestañas ordenadas A-Z y carga la receta del primero', async () => {
     // Arrange & Act
     abrirPagina();
 
-    // Assert
-    expect(await screen.findByRole('button', { name: 'Lona' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Guadua' })).toBeInTheDocument();
+    // Assert: Guadua aparece antes que Lona en orden alfabético
+    const guaduaTab = await screen.findByRole('button', { name: 'Guadua' });
+    const lonaTab = screen.getByRole('button', { name: 'Lona' });
+    expect(guaduaTab.compareDocumentPosition(lonaTab) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(await screen.findByText('Lona 600D')).toBeInTheDocument();
     expect(screen.getByText('2.5')).toBeInTheDocument();
   });
@@ -82,12 +83,12 @@ describe('RecipesPage (Recetas BOM)', () => {
     await screen.findByText('Lona 600D');
 
     // Act
-    await user.click(screen.getByRole('button', { name: 'Guadua' }));
+    await user.click(screen.getByRole('button', { name: 'Lona' }));
 
     // Assert
-    expect(recipesApi.getRecipes).toHaveBeenCalledWith({ tipo_caseton_id: 2 });
+    expect(recipesApi.getRecipes).toHaveBeenCalledWith({ tipo_caseton_id: 1 });
     expect(
-      await screen.findByText(/guadua todavía no tiene materiales en su receta/i),
+      await screen.findByText(/lona todavía no tiene materiales en su receta/i),
     ).toBeInTheDocument();
   });
 
@@ -100,7 +101,7 @@ describe('RecipesPage (Recetas BOM)', () => {
 
     // Assert
     expect(
-      await screen.findByText(/lona todavía no tiene materiales en su receta/i),
+      await screen.findByText(/guadua todavía no tiene materiales en su receta/i),
     ).toBeInTheDocument();
     expect(
       screen.getByRole('button', { name: /\+ agregar el primer material/i }),
@@ -150,21 +151,22 @@ describe('RecipesPage (Recetas BOM)', () => {
 
     // Assert
     expect(recipesApi.createRecipe).toHaveBeenCalledWith({
-      tipo_caseton_id: 1,
+      tipo_caseton_id: 2,
       material_id: '10',
       cantidad_por_unidad: '4',
     });
     expect(await screen.findByText(/material agregado a la receta/i)).toBeInTheDocument();
   });
 
-  it('permite editar la cantidad de un material existente', async () => {
+  it('permite editar la cantidad de un material existente desde el menú de acciones', async () => {
     // Arrange
     recipesApi.updateRecipe.mockResolvedValue({});
     const { user } = abrirPagina();
     await screen.findByText('Lona 600D');
 
     // Act
-    await user.click(screen.getByRole('button', { name: /editar/i }));
+    await user.click(screen.getByRole('button', { name: /acciones de lona 600d/i }));
+    await user.click(screen.getByRole('menuitem', { name: /editar cantidad/i }));
     const input = screen.getByPlaceholderText(/ej: 2\.5/i);
     await user.clear(input);
     await user.type(input, '3.5');
@@ -173,6 +175,32 @@ describe('RecipesPage (Recetas BOM)', () => {
     // Assert
     expect(recipesApi.updateRecipe).toHaveBeenCalledWith(50, '3.5');
     expect(await screen.findByText(/receta actualizada correctamente/i)).toBeInTheDocument();
+  });
+
+  it('ordena las filas de la receta alfabéticamente por material', async () => {
+    // Arrange
+    recipesApi.getRecipes.mockResolvedValue({
+      items: [
+        recetaLona,
+        {
+          id: 51,
+          tipo_caseton_id: 2,
+          material_id: 10,
+          material_nombre: 'Cemento gris',
+          cantidad_por_unidad: '1.2',
+          unidad_medida: 'kg',
+        },
+      ],
+    });
+
+    // Act
+    abrirPagina();
+    await screen.findByText('Cemento gris');
+
+    // Assert
+    const filas = screen.getAllByRole('row').slice(1);
+    expect(filas[0]).toHaveTextContent('Cemento gris');
+    expect(filas[1]).toHaveTextContent('Lona 600D');
   });
 
   it('abre el modal Nueva Receta y selecciona el producto recién creado', async () => {
@@ -195,18 +223,20 @@ describe('RecipesPage (Recetas BOM)', () => {
     expect(recipesApi.getRecipes).toHaveBeenCalledWith({ tipo_caseton_id: 9 });
   });
 
-  it('quitar un material pide confirmación y luego lo elimina con el ID correcto', async () => {
+  it('quitar un material pide confirmación desde el menú y luego lo elimina con el ID correcto', async () => {
     // Arrange
     recipesApi.deleteRecipe.mockResolvedValue(true);
     const { user } = abrirPagina();
     await screen.findByText('Lona 600D');
 
     // Act: cancelar primero, luego confirmar
-    await user.click(screen.getByRole('button', { name: /quitar/i }));
+    await user.click(screen.getByRole('button', { name: /acciones de lona 600d/i }));
+    await user.click(screen.getByRole('menuitem', { name: /quitar de la receta/i }));
     await user.click(screen.getByRole('button', { name: /cancelar/i }));
     expect(recipesApi.deleteRecipe).not.toHaveBeenCalled();
 
-    await user.click(screen.getByRole('button', { name: /quitar/i }));
+    await user.click(screen.getByRole('button', { name: /acciones de lona 600d/i }));
+    await user.click(screen.getByRole('menuitem', { name: /quitar de la receta/i }));
     await user.click(screen.getByRole('button', { name: /confirmar/i }));
 
     // Assert
@@ -223,7 +253,8 @@ describe('RecipesPage (Recetas BOM)', () => {
     await screen.findByText('Lona 600D');
 
     // Act
-    await user.click(screen.getByRole('button', { name: /quitar/i }));
+    await user.click(screen.getByRole('button', { name: /acciones de lona 600d/i }));
+    await user.click(screen.getByRole('menuitem', { name: /quitar de la receta/i }));
     await user.click(screen.getByRole('button', { name: /confirmar/i }));
 
     // Assert
