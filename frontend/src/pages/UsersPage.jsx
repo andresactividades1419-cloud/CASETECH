@@ -9,6 +9,10 @@ import React, { useCallback, useEffect, useState } from 'react';
 import usersApi from '../api/usersApi';
 import { UserModal } from '../components/users/UserModal';
 import { useAuth } from '../context/AuthContext';
+import ActionsMenu from '../components/common/ActionsMenu';
+import SortSelect from '../components/common/SortSelect';
+import { SORT_MODES, sortList } from '../utils/sortList';
+import { TEXT_LIMITS } from '../utils/fieldLimits';
 
 const ITEMS_PER_PAGE = 10;
 
@@ -20,6 +24,8 @@ export function UsersPage() {
   const [successMsg, setSuccessMsg] = useState('');
   const [search, setSearch] = useState('');
   const [roleFilter, setRoleFilter] = useState('ALL');
+  // ¿Qué? Orden de la lista; por defecto A → Z por nombre (revisión, #210).
+  const [sortMode, setSortMode] = useState(SORT_MODES.AZ);
   const [currentPage, setCurrentPage] = useState(1);
 
   // Modal states
@@ -147,11 +153,15 @@ export function UsersPage() {
     return matchesSearch && matchesRole;
   });
 
-  // Paginación de 10 usuarios por página en cada apartado (Todos, Administradores, Operarios)
-  const totalPages = Math.max(1, Math.ceil(filteredUsers.length / ITEMS_PER_PAGE));
+  // Orden y paginación de 10 usuarios por página en cada apartado (Todos, Administradores, Operarios)
+  const orderedUsers = sortList(filteredUsers, sortMode, {
+    getText: (u) => u.nombre_completo,
+    getDate: (u) => u.created_at,
+  });
+  const totalPages = Math.max(1, Math.ceil(orderedUsers.length / ITEMS_PER_PAGE));
   const safePage = Math.min(currentPage, totalPages);
   const startIndex = (safePage - 1) * ITEMS_PER_PAGE;
-  const paginatedUsers = filteredUsers.slice(startIndex, startIndex + ITEMS_PER_PAGE);
+  const paginatedUsers = orderedUsers.slice(startIndex, startIndex + ITEMS_PER_PAGE);
 
   return (
     <div style={{ color: '#f8fafc' }}>
@@ -249,6 +259,8 @@ export function UsersPage() {
             id="search-usuarios"
             type="text"
             placeholder="🔍 Buscar por nombre o correo electrónico..."
+            aria-label="Buscar usuario por nombre o correo"
+            maxLength={TEXT_LIMITS.search}
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             style={{
@@ -285,6 +297,8 @@ export function UsersPage() {
             </button>
           ))}
         </div>
+
+        <SortSelect id="users-sort" value={sortMode} onChange={setSortMode} />
       </div>
 
       <div style={{
@@ -295,7 +309,7 @@ export function UsersPage() {
       }}>
         <div style={{
           display: 'grid',
-          gridTemplateColumns: '60px 1.5fr 1.5fr 120px 100px 130px 160px',
+          gridTemplateColumns: '60px 1.5fr 1.5fr 120px 100px 130px 70px',
           padding: '0.85rem 1.25rem',
           backgroundColor: '#0b0f19',
           borderBottom: '1px solid #1f2937',
@@ -341,7 +355,7 @@ export function UsersPage() {
                 key={u.id}
                 style={{
                   display: 'grid',
-                  gridTemplateColumns: '60px 1.5fr 1.5fr 120px 100px 130px 160px',
+                  gridTemplateColumns: '60px 1.5fr 1.5fr 120px 100px 130px 70px',
                   padding: '0.85rem 1.25rem',
                   borderBottom: '1px solid #1a2332',
                   backgroundColor: idx % 2 === 0 ? 'transparent' : 'rgba(255,255,255,0.015)',
@@ -386,40 +400,18 @@ export function UsersPage() {
                   {new Date(u.created_at).toLocaleDateString('es-CO')}
                 </span>
 
-                <div style={{ display: 'flex', gap: '0.4rem', justifyContent: 'flex-end' }}>
-                  <button
-                    onClick={() => handleOpenEdit(u)}
-                    title="Editar usuario"
-                    style={{
-                      padding: '0.3rem 0.6rem',
-                      backgroundColor: 'rgba(56, 189, 248, 0.1)',
-                      border: '1px solid rgba(56, 189, 248, 0.25)',
-                      borderRadius: '6px',
-                      color: '#38bdf8',
-                      fontSize: '0.75rem',
-                      fontWeight: '600',
-                      cursor: 'pointer',
-                    }}
-                  >
-                    ✏️ Editar
-                  </button>
-
-                  <button
-                    onClick={() => handleToggleStatus(u)}
-                    title={u.activo ? 'Desactivar cuenta' : 'Activar cuenta'}
-                    style={{
-                      padding: '0.3rem 0.6rem',
-                      backgroundColor: u.activo ? 'rgba(239, 68, 68, 0.1)' : 'rgba(52, 211, 153, 0.1)',
-                      border: `1px solid ${u.activo ? 'rgba(239, 68, 68, 0.25)' : 'rgba(52, 211, 153, 0.25)'}`,
-                      borderRadius: '6px',
-                      color: u.activo ? '#f87171' : '#34d399',
-                      fontSize: '0.75rem',
-                      fontWeight: '600',
-                      cursor: 'pointer',
-                    }}
-                  >
-                    {u.activo ? '🔒 Desactivar' : '🔓 Activar'}
-                  </button>
+                {/* Acciones en el menú ⋮ con los colores compartidos (revisión, #210):
+                    rojo = desactivar, verde = reactivar. */}
+                <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
+                  <ActionsMenu
+                    label={`Acciones de ${u.nombre_completo}`}
+                    items={[
+                      { label: 'Editar', icon: '✏️', onClick: () => handleOpenEdit(u) },
+                      u.activo
+                        ? { label: 'Desactivar', icon: '🔒', variant: 'danger', onClick: () => handleToggleStatus(u) }
+                        : { label: 'Reactivar', icon: '🔓', variant: 'success', onClick: () => handleToggleStatus(u) },
+                    ]}
+                  />
                 </div>
               </div>
             );
