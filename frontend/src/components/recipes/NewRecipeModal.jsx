@@ -5,6 +5,9 @@
 import React, { useEffect, useState } from 'react';
 import productTypesApi from '../../api/productTypesApi';
 import { primaryButtonStyle } from '../../styles/buttons';
+import { NUMBER_LIMITS, TEXT_LIMITS } from '../../utils/fieldLimits';
+import { isValidRecipeQuantity } from '../../utils/recipeQuantity';
+import { sortOptions } from '../../utils/sortList';
 
 const EMPTY_ROW = () => ({ material_id: '', cantidad_por_unidad: '' });
 
@@ -26,12 +29,13 @@ export function NewRecipeModal({ isOpen, onClose, onSuccess, materials = [] }) {
 
   if (!isOpen) return null;
 
+  const sortedMaterials = sortOptions(materials, (m) => m.nombre);
   const selectedIds = rows.map((r) => String(r.material_id)).filter(Boolean);
   const hasDuplicates = new Set(selectedIds).size !== selectedIds.length;
   const allRowsValid =
     rows.length > 0 &&
     rows.every(
-      (r) => String(r.material_id).trim() !== '' && Number(r.cantidad_por_unidad) > 0,
+      (r) => String(r.material_id).trim() !== '' && isValidRecipeQuantity(r.cantidad_por_unidad),
     );
   const isFormValid = nombre.trim().length > 0 && allRowsValid && !hasDuplicates;
 
@@ -183,6 +187,7 @@ export function NewRecipeModal({ isOpen, onClose, onSuccess, materials = [] }) {
             <input
               id="new-product-nombre"
               type="text"
+              maxLength={TEXT_LIMITS.productType.nombre}
               value={nombre}
               onChange={(e) => setNombre(e.target.value)}
               disabled={loading}
@@ -211,6 +216,7 @@ export function NewRecipeModal({ isOpen, onClose, onSuccess, materials = [] }) {
             <input
               id="new-product-descripcion"
               type="text"
+              maxLength={TEXT_LIMITS.productType.descripcion}
               value={descripcion}
               onChange={(e) => setDescripcion(e.target.value)}
               disabled={loading}
@@ -295,7 +301,7 @@ export function NewRecipeModal({ isOpen, onClose, onSuccess, materials = [] }) {
                       }}
                     >
                       <option value="">— Seleccionar material —</option>
-                      {materials.map((m) => (
+                      {sortedMaterials.map((m) => (
                         <option
                           key={m.id}
                           value={m.id}
@@ -312,6 +318,7 @@ export function NewRecipeModal({ isOpen, onClose, onSuccess, materials = [] }) {
                         type="number"
                         step="0.0001"
                         min="0.0001"
+                        max={NUMBER_LIMITS.recipeQuantity}
                         value={row.cantidad_por_unidad}
                         onChange={(e) => handleRowChange(idx, 'cantidad_por_unidad', e.target.value)}
                         disabled={loading}

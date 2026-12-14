@@ -6,6 +6,10 @@ import React, { useState, useEffect, useCallback } from 'react';
 import providersApi from '../api/providersApi';
 import { useAuth } from '../context/AuthContext';
 import ProviderModal from '../components/providers/ProviderModal';
+import { ActionsMenu } from '../components/common/ActionsMenu';
+import { SortSelect } from '../components/common/SortSelect';
+import { TEXT_LIMITS } from '../utils/fieldLimits';
+import { SORT_MODES, sortList } from '../utils/sortList';
 
 const ITEMS_PER_PAGE = 10;
 
@@ -17,6 +21,7 @@ export function ProvidersPage() {
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
   const [includeInactive, setIncludeInactive] = useState(false);
+  const [sortMode, setSortMode] = useState(SORT_MODES.AZ);
   const [currentPage, setCurrentPage] = useState(1);
   const [error, setError] = useState(null);
   const [toast, setToast] = useState(null);
@@ -81,13 +86,18 @@ export function ProvidersPage() {
 
   useEffect(() => {
     setCurrentPage(1);
-  }, [search, includeInactive]);
+  }, [search, includeInactive, sortMode]);
+
+  const sortedProviders = sortList(providers, sortMode, {
+    getText: (p) => p.nombre_empresa,
+    getDate: (p) => p.created_at || p.id,
+  });
 
   // Paginación (10 proveedores por página)
-  const totalPages = Math.max(1, Math.ceil(providers.length / ITEMS_PER_PAGE));
+  const totalPages = Math.max(1, Math.ceil(sortedProviders.length / ITEMS_PER_PAGE));
   const safePage = Math.min(currentPage, totalPages);
   const startIndex = (safePage - 1) * ITEMS_PER_PAGE;
-  const paginatedProviders = providers.slice(startIndex, startIndex + ITEMS_PER_PAGE);
+  const paginatedProviders = sortedProviders.slice(startIndex, startIndex + ITEMS_PER_PAGE);
 
   const handleOpenCreate = () => {
     setSelectedProvider(null);
@@ -278,6 +288,7 @@ export function ProvidersPage() {
             <input
               type="text"
               placeholder="Buscar por NIT o Razón Social..."
+              maxLength={TEXT_LIMITS.search}
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               style={{
@@ -301,7 +312,13 @@ export function ProvidersPage() {
           </div>
         </div>
 
-        <div style={{ display: 'flex', alignItems: 'center', gap: '1.25rem' }}>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '1.25rem', flexWrap: 'wrap' }}>
+          <SortSelect
+            id="providers-sort"
+            value={sortMode}
+            onChange={setSortMode}
+            textLabel="Razón social"
+          />
           {isAdmin && (
             <label style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', fontSize: '0.85rem', color: '#cbd5e1', cursor: 'pointer' }}>
               <input
@@ -523,64 +540,23 @@ export function ProvidersPage() {
                     {/* Columna de Acciones para Administradores */}
                     {isAdmin && (
                       <td style={{ padding: '1rem 1.25rem', textAlign: 'center' }}>
-                        <div style={{ display: 'inline-flex', alignItems: 'center', gap: '0.5rem' }}>
-                          {/* Botón Editar */}
-                          <button
-                            onClick={() => handleOpenEdit(p)}
-                            title="Editar datos del proveedor"
-                            style={{
-                              backgroundColor: '#1f2937',
-                              color: '#38bdf8',
-                              border: '1px solid #374151',
-                              borderRadius: '6px',
-                              padding: '0.4rem 0.65rem',
-                              fontSize: '0.85rem',
-                              cursor: 'pointer',
-                              display: 'flex',
-                              alignItems: 'center',
-                              gap: '0.25rem',
-                              transition: 'all 0.15s ease',
-                            }}
-                            onMouseEnter={(e) => e.currentTarget.style.borderColor = '#38bdf8'}
-                            onMouseLeave={(e) => e.currentTarget.style.borderColor = '#374151'}
-                          >
-                            <span>✏️</span>
-                            <span>Editar</span>
-                          </button>
-
-                          {/* Botón Toggle Estado (Borrado Lógico) */}
-                          <button
-                            onClick={() => handleToggleStatus(p)}
-                            disabled={actionLoadingId === p.id}
-                            title={p.activo ? 'Desactivar proveedor (Borrado Lógico)' : 'Reactivar proveedor'}
-                            style={{
-                              backgroundColor: p.activo ? 'rgba(239, 68, 68, 0.12)' : 'rgba(16, 185, 129, 0.12)',
-                              color: p.activo ? '#f87171' : '#34d399',
-                              border: p.activo ? '1px solid rgba(239, 68, 68, 0.3)' : '1px solid rgba(16, 185, 129, 0.3)',
-                              borderRadius: '6px',
-                              padding: '0.4rem 0.65rem',
-                              fontSize: '0.85rem',
-                              cursor: actionLoadingId === p.id ? 'not-allowed' : 'pointer',
-                              display: 'flex',
-                              alignItems: 'center',
-                              gap: '0.25rem',
-                            }}
-                          >
-                            {actionLoadingId === p.id ? (
-                              <span>⏳</span>
-                            ) : p.activo ? (
-                              <>
-                                <span>🚫</span>
-                                <span>Desactivar</span>
-                              </>
-                            ) : (
-                              <>
-                                <span>✅</span>
-                                <span>Reactivar</span>
-                              </>
-                            )}
-                          </button>
-                        </div>
+                        <ActionsMenu
+                          label={`Acciones de ${p.nombre_empresa}`}
+                          items={[
+                            {
+                              label: 'Editar',
+                              icon: '✏️',
+                              onClick: () => handleOpenEdit(p),
+                            },
+                            {
+                              label: p.activo ? 'Desactivar' : 'Reactivar',
+                              icon: p.activo ? '🚫' : '✅',
+                              variant: p.activo ? 'danger' : 'success',
+                              disabled: actionLoadingId === p.id,
+                              onClick: () => handleToggleStatus(p),
+                            },
+                          ]}
+                        />
                       </td>
                     )}
                   </tr>

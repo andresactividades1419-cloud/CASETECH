@@ -73,4 +73,41 @@ describe('NewRecipeModal (crear producto y receta)', () => {
     expect(onSuccess).toHaveBeenCalledWith(creado);
     expect(onClose).toHaveBeenCalled();
   });
+
+  it('ordena los materiales A-Z y respeta los máximos de nombre y descripción', () => {
+    renderWithProviders(
+      <NewRecipeModal
+        isOpen
+        onClose={vi.fn()}
+        onSuccess={vi.fn()}
+        materials={materiales}
+      />,
+    );
+
+    expect(screen.getByLabelText(/nombre del producto/i)).toHaveAttribute('maxLength', '255');
+    expect(screen.getByLabelText(/descripción/i)).toHaveAttribute('maxLength', '1000');
+    const opciones = screen.getAllByRole('option').map((o) => o.textContent);
+    expect(opciones).toEqual(['— Seleccionar material —', 'Arena lavada (m3)', 'Cemento gris (kg)']);
+  });
+
+  it.each([
+    ['cantidad 0', '0'],
+    ['cantidad mayor a 999999.9999', '1000000'],
+    ['5 decimales', '1.12345'],
+  ])('mantiene deshabilitado Guardar Receta con %s', async (_caso, cantidad) => {
+    const { user } = renderWithProviders(
+      <NewRecipeModal
+        isOpen
+        onClose={vi.fn()}
+        onSuccess={vi.fn()}
+        materials={materiales}
+      />,
+    );
+
+    await user.type(screen.getByLabelText(/nombre del producto/i), 'Casetón Especial');
+    await user.selectOptions(screen.getByLabelText('Material 1'), '1');
+    await user.type(screen.getByLabelText('Cantidad 1'), cantidad);
+
+    expect(screen.getByRole('button', { name: /guardar receta/i })).toBeDisabled();
+  });
 });

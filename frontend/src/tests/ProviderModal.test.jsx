@@ -128,4 +128,86 @@ describe('ProviderModal (validación y registro de proveedores)', () => {
     expect(onSuccess).toHaveBeenCalledWith('Proveedor actualizado con éxito.');
     expect(onClose).toHaveBeenCalledTimes(1);
   });
+
+  it.each([
+    ['NIT', 'Ej: 900123456-1', '20'],
+    ['Razón Social', 'Ej: Materiales del Valle S.A.S.', '255'],
+    ['Contacto', 'Ej: Carlos Gómez', '255'],
+    ['Teléfono', 'Ej: +57 321 456 7890', '20'],
+    ['Correo', 'Ej: ventas@materiales.com', '254'],
+    ['Dirección', 'Ej: Cra 10 # 25-40 Zona Industrial, Cali', '1000'],
+  ])('limita el campo %s al máximo del backend (%s)', (_campo, placeholder, maxLen) => {
+    abrirModal();
+    expect(screen.getByPlaceholderText(placeholder)).toHaveAttribute('maxLength', maxLen);
+  });
+
+  it('recorta un NIT pegado que supere 20 caracteres', async () => {
+    const { user } = abrirModal();
+    const inputNit = screen.getByPlaceholderText('Ej: 900123456-1');
+
+    await user.click(inputNit);
+    await user.paste('9001234567890123456789012345');
+
+    expect(inputNit.value).toHaveLength(20);
+    expect(inputNit.value).toBe('90012345678901234567');
+  });
+
+  it('muestra error 409 cuando el NIT ya existe y no cierra el modal', async () => {
+    providersApi.createProvider.mockRejectedValue({ response: { status: 409 } });
+    const { user, onClose } = abrirModal();
+    await llenarProveedorValido(user);
+
+    await user.click(screen.getByRole('button', { name: /registrar proveedor/i }));
+
+    expect(await screen.findByText(/ya está registrado en el sistema/i)).toBeInTheDocument();
+    expect(onClose).not.toHaveBeenCalled();
+  });
+
+  it('muestra error 422 del backend y no cierra el modal', async () => {
+    providersApi.createProvider.mockRejectedValue({
+      response: { status: 422, data: { detail: 'NIT con formato inválido en servidor.' } },
+    });
+    const { user, onClose } = abrirModal();
+    await llenarProveedorValido(user);
+
+    await user.click(screen.getByRole('button', { name: /registrar proveedor/i }));
+
+    expect(await screen.findByText(/nit con formato inválido en servidor/i)).toBeInTheDocument();
+    expect(onClose).not.toHaveBeenCalled();
+  });
+
+  it('muestra error 403 cuando no tiene permisos de administrador y no cierra el modal', async () => {
+    providersApi.createProvider.mockRejectedValue({ response: { status: 403 } });
+    const { user, onClose } = abrirModal();
+    await llenarProveedorValido(user);
+
+    await user.click(screen.getByRole('button', { name: /registrar proveedor/i }));
+
+    expect(await screen.findByText(/acceso denegado: se requiere rol administrador/i)).toBeInTheDocument();
+    expect(onClose).not.toHaveBeenCalled();
+  });
+
+  it('muestra error de red cuando el backend no responde y no cierra el modal', async () => {
+    providersApi.createProvider.mockRejectedValue(new Error('Network Error'));
+    const { user, onClose } = abrirModal();
+    await llenarProveedorValido(user);
+
+    await user.click(screen.getByRole('button', { name: /registrar proveedor/i }));
+
+    expect(await screen.findByText(/no se pudo conectar con el servidor backend/i)).toBeInTheDocument();
+    expect(onClose).not.toHaveBeenCalled();
+  });
+
+  it('muestra error 500 inesperado y no cierra el modal', async () => {
+    providersApi.createProvider.mockRejectedValue({
+      response: { status: 500, data: {} },
+    });
+    const { user, onClose } = abrirModal();
+    await llenarProveedorValido(user);
+
+    await user.click(screen.getByRole('button', { name: /registrar proveedor/i }));
+
+    expect(await screen.findByText(/error inesperado al guardar el proveedor/i)).toBeInTheDocument();
+    expect(onClose).not.toHaveBeenCalled();
+  });
 });
