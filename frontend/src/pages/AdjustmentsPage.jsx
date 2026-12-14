@@ -13,7 +13,11 @@ import React, { useCallback, useEffect, useState } from 'react';
 import adjustmentsApi from '../api/adjustmentsApi';
 import AdjustmentModal from '../components/adjustments/AdjustmentModal';
 import ReviewModal from '../components/adjustments/ReviewModal';
+import ActionsMenu from '../components/common/ActionsMenu';
+import SortSelect from '../components/common/SortSelect';
 import { useAuth } from '../context/AuthContext';
+import { TEXT_LIMITS } from '../utils/fieldLimits';
+import { SORT_MODES, sortList } from '../utils/sortList';
 
 /* ─── Configuraciones de Estado y Tipos ──────────────────────────────────── */
 
@@ -163,6 +167,7 @@ export function AdjustmentsPage() {
   // Filtros
   const [estadoFilter, setEstadoFilter] = useState('TODOS');
   const [tipoFilter, setTipoFilter] = useState('TODOS');
+  const [sortMode, setSortMode] = useState(SORT_MODES.NEWEST);
   const [searchTerm, setSearchTerm] = useState('');
 
   // Modales
@@ -219,11 +224,16 @@ export function AdjustmentsPage() {
     );
   });
 
+  const sortedAdjustments = sortList(filteredAdjustments, sortMode, {
+    getText: (adj) => adj.material_nombre || '',
+    getDate: (adj) => adj.created_at,
+  });
+
   // Paginación (10 solicitudes de ajuste por página)
-  const totalPages = Math.max(1, Math.ceil(filteredAdjustments.length / ITEMS_PER_PAGE));
+  const totalPages = Math.max(1, Math.ceil(sortedAdjustments.length / ITEMS_PER_PAGE));
   const safePage = Math.min(page, totalPages);
   const startIndex = (safePage - 1) * ITEMS_PER_PAGE;
-  const paginatedAdjustments = filteredAdjustments.slice(startIndex, startIndex + ITEMS_PER_PAGE);
+  const paginatedAdjustments = sortedAdjustments.slice(startIndex, startIndex + ITEMS_PER_PAGE);
 
   // Métricas para KPI cards
   const pendingCount = adjustments.filter((a) => a.estado === 'PENDIENTE' || a.estado === 'PENDIENTE_APROBACION').length;
@@ -462,8 +472,14 @@ export function AdjustmentsPage() {
           })}
         </div>
 
-        {/* Selector de Tipo y Buscador */}
+        {/* Selector de Tipo, Ordenar y Buscador */}
         <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', flexWrap: 'wrap' }}>
+          <SortSelect
+            id="adjustments-sort"
+            value={sortMode}
+            onChange={(val) => { setSortMode(val); setPage(1); }}
+            textLabel="Material"
+          />
           <select
             value={tipoFilter}
             onChange={(e) => { setTipoFilter(e.target.value); setPage(1); }}
@@ -489,6 +505,7 @@ export function AdjustmentsPage() {
             <input
               type="text"
               placeholder="Buscar por material, solicitante..."
+              maxLength={TEXT_LIMITS.search}
               value={searchTerm}
               onChange={(e) => { setSearchTerm(e.target.value); setPage(1); }}
               style={{
@@ -638,34 +655,17 @@ export function AdjustmentsPage() {
                       {/* Acciones */}
                       <td style={{ padding: '0.85rem 1rem', textAlign: 'right' }}>
                         {isPending && isAdmin ? (
-                          <button
-                            onClick={() => setSelectedAdjustmentToReview(adj)}
-                            style={{
-                              padding: '0.4rem 0.75rem',
-                              backgroundColor: 'rgba(168, 85, 247, 0.15)',
-                              border: '1px solid rgba(168, 85, 247, 0.3)',
-                              borderRadius: '6px',
-                              color: '#c084fc',
-                              fontSize: '0.78rem',
-                              fontWeight: '700',
-                              cursor: 'pointer',
-                              display: 'inline-flex',
-                              alignItems: 'center',
-                              gap: '0.35rem',
-                              transition: 'all 0.15s ease',
-                            }}
-                            onMouseEnter={(e) => {
-                              e.currentTarget.style.backgroundColor = '#9333ea';
-                              e.currentTarget.style.color = '#ffffff';
-                            }}
-                            onMouseLeave={(e) => {
-                              e.currentTarget.style.backgroundColor = 'rgba(168, 85, 247, 0.15)';
-                              e.currentTarget.style.color = '#c084fc';
-                            }}
-                          >
-                            <span>🛡️</span>
-                            <span>Revisar</span>
-                          </button>
+                          <ActionsMenu
+                            label={`Acciones de ajuste #${adj.id}`}
+                            items={[
+                              {
+                                label: 'Revisar',
+                                icon: '🛡️',
+                                variant: 'primary',
+                                onClick: () => setSelectedAdjustmentToReview(adj),
+                              },
+                            ]}
+                          />
                         ) : isPending && !isAdmin ? (
                           <span style={{ fontSize: '0.75rem', color: '#64748b' }}>
                             En espera admin

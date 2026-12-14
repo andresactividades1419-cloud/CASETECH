@@ -13,9 +13,18 @@ import React, { useEffect, useRef, useState } from 'react';
 import materialsApi from '../../api/materialsApi';
 import adjustmentsApi from '../../api/adjustmentsApi';
 import { primaryButtonStyle } from '../../styles/buttons';
-import { countWords } from '../../utils/validateOrderForm';
+import CharCounter from '../common/CharCounter';
+import { NUMBER_LIMITS, TEXT_LIMITS, TEXT_MINIMUMS } from '../../utils/fieldLimits';
+import { sortOptions } from '../../utils/sortList';
 
-const MAX_MOTIVO_WORDS = 200;
+const MOTIVO_MIN = TEXT_MINIMUMS.adjustment.motivo;
+const MOTIVO_MAX = TEXT_LIMITS.adjustment.motivo;
+
+const normalizeText = (text) =>
+  String(text ?? '')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase();
 
 const ADJUSTMENT_TYPES = [
   { value: 'MERMA', label: '📉 Merma / Desperdicio (Resta stock)', impact: 'Resta', color: '#f87171' },
@@ -55,6 +64,7 @@ const ERROR_STYLE = {
 
 export function AdjustmentModal({ isOpen, onClose, onSuccess, initialMaterialId = null }) {
   const [materials, setMaterials] = useState([]);
+  const [materialSearch, setMaterialSearch] = useState('');
   const [loadingMaterials, setLoadingMaterials] = useState(false);
 
   const [form, setForm] = useState({
@@ -77,6 +87,7 @@ export function AdjustmentModal({ isOpen, onClose, onSuccess, initialMaterialId 
     setLoadingMaterials(true);
     setApiError('');
     setErrors({});
+    setMaterialSearch('');
     setForm({
       material_id: initialMaterialId ? String(initialMaterialId) : '',
       tipo: 'MERMA',
@@ -98,7 +109,7 @@ export function AdjustmentModal({ isOpen, onClose, onSuccess, initialMaterialId 
   // Focus en el primer control al abrir
   useEffect(() => {
     if (isOpen) {
-      setTimeout(() => firstInputRef.current?.focus(), 80);
+      firstInputRef.current?.focus();
     }
   }, [isOpen]);
 
@@ -130,12 +141,15 @@ export function AdjustmentModal({ isOpen, onClose, onSuccess, initialMaterialId 
     const cantNum = parseFloat(form.cantidad);
     if (!form.cantidad || isNaN(cantNum) || cantNum <= 0) {
       newErrors.cantidad = 'Ingrese una cantidad válida mayor a 0.';
+    } else if (cantNum > NUMBER_LIMITS.stock) {
+      newErrors.cantidad = 'La cantidad supera el límite permitido.';
     }
 
-    if (!form.motivo || form.motivo.trim().length < 10) {
-      newErrors.motivo = 'La justificación del motivo debe tener al menos 10 caracteres.';
-    } else if (countWords(form.motivo) > MAX_MOTIVO_WORDS) {
-      newErrors.motivo = `La justificación no puede superar las ${MAX_MOTIVO_WORDS} palabras.`;
+    const motivoLen = form.motivo ? form.motivo.trim().length : 0;
+    if (!form.motivo || motivoLen < MOTIVO_MIN) {
+      newErrors.motivo = `La justificación del motivo debe tener al menos ${MOTIVO_MIN} caracteres.`;
+    } else if (form.motivo.length > MOTIVO_MAX) {
+      newErrors.motivo = `La justificación no puede superar los ${MOTIVO_MAX} caracteres.`;
     }
 
     return newErrors;
@@ -143,8 +157,17 @@ export function AdjustmentModal({ isOpen, onClose, onSuccess, initialMaterialId 
 
   const validationErrors = getValidationErrors();
   const isFormValid = Object.keys(validationErrors).length === 0;
-  const motivoWordCount = countWords(form.motivo);
-  const motivoError = errors.motivo || (motivoWordCount > MAX_MOTIVO_WORDS ? validationErrors.motivo : '');
+  const motivoError = errors.motivo || (form.motivo.length > MOTIVO_MAX ? validationErrors.motivo : '');
+
+  const normalizedQuery = normalizeText(materialSearch.trim());
+  const filteredMaterials = sortOptions(
+    materials.filter((m) => {
+      if (String(m.id) === String(form.material_id)) return true;
+      if (!normalizedQuery) return true;
+      return normalizeText(m.nombre).includes(normalizedQuery);
+    }),
+    (m) => m.nombre,
+  );
 
   const validate = () => {
     const newErrors = getValidationErrors();
@@ -204,6 +227,9 @@ export function AdjustmentModal({ isOpen, onClose, onSuccess, initialMaterialId 
         borderRadius: '16px',
         width: '100%',
         maxWidth: '560px',
+        maxHeight: '90vh',
+        display: 'flex',
+        flexDirection: 'column',
         boxShadow: '0 25px 50px -12px rgba(0, 0, 0, 0.6)',
         overflow: 'hidden',
         animation: 'fadeIn 0.2s ease-out',
@@ -257,7 +283,7 @@ export function AdjustmentModal({ isOpen, onClose, onSuccess, initialMaterialId 
         </div>
 
         {/* Formulario */}
-        <form onSubmit={handleSubmit} style={{ padding: '1.5rem', display: 'flex', flexDirection: 'column', gap: '1.1rem' }}>
+        <form onSubmit={handleSubmit} style={{ padding: '1.5rem', overflowY: 'auto', display: 'flex', flexDirection: 'column', gap: '1.1rem' }}>
           {apiError && (
             <div style={{
               padding: '0.75rem 1rem',
@@ -276,10 +302,25 @@ export function AdjustmentModal({ isOpen, onClose, onSuccess, initialMaterialId 
 
           {/* Select Material */}
           <div>
-            <label style={LABEL_STYLE}>
+            <label htmlFor="am-material" style={LABEL_STYLE}>
               Materia Prima <span style={{ color: '#f87171' }}>*</span>
             </label>
+            <input
+              id="am-material-search"
+              type="text"
+              placeholder="Buscar materia prima..."
+              maxLength={TEXT_LIMITS.search}
+              value={materialSearch}
+              onChange={(e) => setMaterialSearch(e.target.value)}
+              disabled={loadingMaterials}
+              style={{
+                ...INPUT_STYLE,
+                marginBottom: '0.5rem',
+                fontSize: '0.85rem',
+              }}
+            />
             <select
+              id="am-material"
               ref={firstInputRef}
               name="material_id"
               value={form.material_id}
@@ -292,7 +333,7 @@ export function AdjustmentModal({ isOpen, onClose, onSuccess, initialMaterialId 
               }}
             >
               <option value="">-- Seleccione un material --</option>
-              {materials.map((m) => (
+              {filteredMaterials.map((m) => (
                 <option key={m.id} value={m.id}>
                   {m.nombre} (Stock actual: {m.stock_actual} {m.unidad_medida})
                 </option>
@@ -347,6 +388,7 @@ export function AdjustmentModal({ isOpen, onClose, onSuccess, initialMaterialId 
                 type="number"
                 step="0.001"
                 min="0.001"
+                max={NUMBER_LIMITS.stock}
                 name="cantidad"
                 value={form.cantidad}
                 onChange={handleChange}
@@ -401,6 +443,7 @@ export function AdjustmentModal({ isOpen, onClose, onSuccess, initialMaterialId 
               id="am-motivo"
               name="motivo"
               rows={3}
+              maxLength={MOTIVO_MAX}
               value={form.motivo}
               onChange={handleChange}
               placeholder="Describa el motivo técnico u operativo (ej: Rotura durante descarga de camión por parte del montacargas)."
@@ -415,13 +458,7 @@ export function AdjustmentModal({ isOpen, onClose, onSuccess, initialMaterialId 
               <span style={{ ...ERROR_STYLE, marginTop: 0 }}>
                 {motivoError || ''}
               </span>
-              <span style={{
-                fontSize: '0.75rem',
-                color: motivoWordCount > MAX_MOTIVO_WORDS ? '#f87171' : '#64748b',
-                marginLeft: 'auto',
-              }}>
-                {motivoWordCount} / {MAX_MOTIVO_WORDS} palabras
-              </span>
+              <CharCounter id="am-motivo-counter" value={form.motivo} max={MOTIVO_MAX} />
             </div>
           </div>
 

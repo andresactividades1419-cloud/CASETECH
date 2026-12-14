@@ -8,23 +8,37 @@
  * - Control y aviso informativo de regla de doble firma, habilitado para administradores.
  */
 
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import adjustmentsApi from '../../api/adjustmentsApi';
 import { useAuth } from '../../context/AuthContext';
+import CharCounter from '../common/CharCounter';
+import { TEXT_LIMITS } from '../../utils/fieldLimits';
+import { ACTION_COLORS, actionButtonStyle } from '../../styles/buttons';
 
 export function ReviewModal({ isOpen, onClose, adjustment, onSuccess }) {
   const { user, isAdmin } = useAuth();
-  const [aprobado, setAprobado] = useState(true);
+  const [aprobado, setAprobado] = useState(null);
   const [observaciones, setObservaciones] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [apiError, setApiError] = useState('');
 
+  useEffect(() => {
+    if (isOpen) {
+      setAprobado(null);
+      setObservaciones('');
+      setApiError('');
+    }
+  }, [isOpen, adjustment?.id]);
+
   if (!isOpen || !adjustment) return null;
 
   const isSelfRequester = user && (Number(user.id) === Number(adjustment.solicitante_id) || Number(user.id) === Number(adjustment.solicitado_por));
+  const hasDecision = aprobado !== null;
+  const canSubmit = hasDecision && !(!isAdmin && isSelfRequester);
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+    if (!canSubmit) return;
     setSubmitting(true);
     setApiError('');
 
@@ -201,9 +215,9 @@ export function ReviewModal({ isOpen, onClose, adjustment, onSuccess }) {
                 style={{
                   padding: '0.75rem',
                   borderRadius: '8px',
-                  border: aprobado ? '2px solid #22c55e' : '1px solid #334155',
-                  backgroundColor: aprobado ? 'rgba(34, 197, 94, 0.15)' : '#0f172a',
-                  color: aprobado ? '#4ade80' : '#94a3b8',
+                  border: aprobado === true ? `2px solid ${ACTION_COLORS.success.solid}` : '1px solid #334155',
+                  backgroundColor: aprobado === true ? ACTION_COLORS.success.soft : '#0f172a',
+                  color: aprobado === true ? ACTION_COLORS.success.text : '#94a3b8',
                   fontWeight: '700',
                   fontSize: '0.85rem',
                   cursor: 'pointer',
@@ -224,9 +238,9 @@ export function ReviewModal({ isOpen, onClose, adjustment, onSuccess }) {
                 style={{
                   padding: '0.75rem',
                   borderRadius: '8px',
-                  border: !aprobado ? '2px solid #ef4444' : '1px solid #334155',
-                  backgroundColor: !aprobado ? 'rgba(239, 68, 68, 0.15)' : '#0f172a',
-                  color: !aprobado ? '#f87171' : '#94a3b8',
+                  border: aprobado === false ? `2px solid ${ACTION_COLORS.danger.solid}` : '1px solid #334155',
+                  backgroundColor: aprobado === false ? ACTION_COLORS.danger.soft : '#0f172a',
+                  color: aprobado === false ? ACTION_COLORS.danger.text : '#94a3b8',
                   fontWeight: '700',
                   fontSize: '0.85rem',
                   cursor: 'pointer',
@@ -249,7 +263,9 @@ export function ReviewModal({ isOpen, onClose, adjustment, onSuccess }) {
               Observaciones de Auditoría (Opcional)
             </label>
             <textarea
+              id="rm-observaciones"
               rows={2}
+              maxLength={TEXT_LIMITS.adjustment.observaciones}
               value={observaciones}
               onChange={(e) => setObservaciones(e.target.value)}
               placeholder="Notas adicionales sobre la inspección o motivo de la resolución..."
@@ -266,6 +282,9 @@ export function ReviewModal({ isOpen, onClose, adjustment, onSuccess }) {
                 resize: 'vertical',
               }}
             />
+            <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: '0.25rem' }}>
+              <CharCounter id="rm-obs-counter" value={observaciones} max={TEXT_LIMITS.adjustment.observaciones} />
+            </div>
           </div>
 
           {/* Botones de acción */}
@@ -295,31 +314,21 @@ export function ReviewModal({ isOpen, onClose, adjustment, onSuccess }) {
             </button>
             <button
               type="submit"
-              disabled={submitting || (!isAdmin && isSelfRequester)}
-              style={{
-                padding: '0.6rem 1.4rem',
-                backgroundColor: aprobado ? '#16a34a' : '#dc2626',
-                border: 'none',
-                borderRadius: '8px',
-                color: '#ffffff',
-                fontSize: '0.85rem',
-                fontWeight: '600',
-                cursor: submitting ? 'not-allowed' : 'pointer',
-                display: 'flex',
-                alignItems: 'center',
-                gap: '0.5rem',
-                boxShadow: aprobado ? '0 4px 12px rgba(22, 163, 74, 0.3)' : '0 4px 12px rgba(220, 38, 38, 0.3)',
-              }}
+              disabled={submitting || !canSubmit}
+              style={actionButtonStyle(aprobado === false ? 'danger' : 'success', {
+                enabled: canSubmit && !submitting,
+                busy: submitting,
+              })}
             >
               {submitting ? (
                 <>
                   <span style={{ display: 'inline-block', animation: 'spin 1s linear infinite' }}>⏳</span>
                   <span>Procesando...</span>
                 </>
+              ) : !hasDecision ? (
+                <span>Elija una decisión</span>
               ) : (
-                <>
-                  <span>{aprobado ? '✨ Confirmar Aprobación' : '⛔ Confirmar Rechazo'}</span>
-                </>
+                <span>{aprobado ? '✨ Confirmar Aprobación' : '⛔ Confirmar Rechazo'}</span>
               )}
             </button>
           </div>
