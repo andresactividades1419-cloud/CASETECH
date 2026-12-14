@@ -1,18 +1,13 @@
 /**
- * pages/LoginPage.jsx — Pantalla de inicio de sesión inspirada en Katana MRP para CASETECH.
- *
- * Ajustes aplicados:
- * 1. Logo 50% más grande con animación interactiva fluida.
- * 2. Removido el bloque inferior de acceso rápido de prueba.
- * 3. Subtítulo del mockup actualizado a "(acceso al sistema integral CASETECH)".
- * 4. Eliminados los badges BOM y Stored Procedures.
- * 5. Nombre principal simplificado a únicamente "CASETECH".
+ * pages/LoginPage.jsx — Pantalla de inicio de sesión centrada para CASETECH.
  */
 
 import React, { useState } from 'react';
 import { useNavigate, useLocation, Navigate } from 'react-router-dom';
 import { useAuth } from '../context/AuthContext';
 import { BrandIcon, BrandTitle } from '../components/common/BrandLogo';
+import { IcoporCaseton } from '../components/login/IcoporCaseton';
+import { TEXT_LIMITS } from '../utils/fieldLimits';
 
 export function LoginPage() {
   const { login, isAuthenticated } = useAuth();
@@ -27,7 +22,6 @@ export function LoginPage() {
 
   const isFormValid = email.trim().length > 0 && password.length > 0;
 
-  // Si ya está autenticado, redirigir al panel principal
   if (isAuthenticated) {
     return <Navigate to="/" replace />;
   }
@@ -50,11 +44,6 @@ export function LoginPage() {
     } catch (err) {
       console.error('Error durante inicio de sesión:', err);
       if (err.response?.status === 401) {
-        // ¿Qué? La cuenta bloqueada (5 intentos fallidos) o desactivada también responde 401,
-        //       pero con un motivo distinto: ese motivo se muestra tal cual.
-        // ¿Para qué? Que la persona sepa que debe hablar con un administrador, en vez de
-        //       seguir probando su contraseña correcta (hallazgo E2E, bootcamp semana 7).
-        // ¿Impacto? Con contraseña incorrecta se sigue viendo el mensaje genérico.
         const detalle = err.response?.data?.detail;
         const cuentaNoDisponible = typeof detalle === 'string' && /bloquead|desactivad/i.test(detalle);
         setError(
@@ -73,193 +62,136 @@ export function LoginPage() {
   };
 
   return (
-    <div style={{
-      minHeight: '100vh',
-      width: '100%',
-      backgroundColor: '#0b0f19',
-      display: 'flex',
-      alignItems: 'stretch',
-      fontFamily: 'Inter, system-ui, -apple-system, sans-serif',
-      color: '#f8fafc',
-      position: 'relative',
-      overflowX: 'hidden',
-    }}>
-      {/* =========================================================================
-          CONTENEDOR PRINCIPAL: Grid Asimétrico (5 / 7)
-          ========================================================================= */}
-      <div style={{
-        display: 'grid',
-        gridTemplateColumns: 'repeat(12, minmax(0, 1fr))',
-        width: '100%',
+    <div
+      style={{
         minHeight: '100vh',
-      }}>
-
-        {/* ─────────────────────────────────────────────────────────────────────────
-            COLUMNA IZQUIERDA: Formulario de Autenticación (5 columnas en Desktop)
-            ───────────────────────────────────────────────────────────────────────── */}
-        <div style={{
-          gridColumn: 'span 12',
-          display: 'flex',
-          flexDirection: 'column',
-          justifyContent: 'center',
-          padding: '3rem 2rem',
+        width: '100%',
+        backgroundColor: '#0b0f19',
+        backgroundImage: 'radial-gradient(circle at 20% 20%, rgba(37, 99, 235, 0.14), transparent 45%), radial-gradient(circle at 80% 80%, rgba(56, 189, 248, 0.1), transparent 45%)',
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'center',
+        padding: '1.5rem',
+        fontFamily: 'Inter, system-ui, -apple-system, sans-serif',
+        color: '#f8fafc',
+        boxSizing: 'border-box',
+      }}
+    >
+      <div
+        className="login-card"
+        style={{
+          width: '100%',
+          maxWidth: '940px',
           backgroundColor: '#111827',
-          boxShadow: '4px 0 24px -10px rgba(0, 0, 0, 0.35)',
-          zIndex: 10,
+          border: '1px solid #1f2937',
+          borderRadius: '20px',
+          boxShadow: '0 25px 50px -12px rgba(0, 0, 0, 0.65)',
+          overflow: 'hidden',
+          display: 'grid',
+          gridTemplateColumns: 'repeat(12, minmax(0, 1fr))',
         }}
-        className="login-left-col"
+      >
+        {/* Columna izquierda: Formulario más grande */}
+        <div
+          className="login-form-col"
+          style={{
+            gridColumn: 'span 12',
+            padding: '2.75rem 2.25rem',
+            display: 'flex',
+            flexDirection: 'column',
+            justifyContent: 'center',
+          }}
         >
-          <div style={{
-            maxWidth: '420px',
-            width: '100%',
-            margin: '0 auto',
-          }}>
-            {/* Header Superior: Logo oficial de CASETECH */}
-            <div style={{ marginBottom: '2.5rem' }}>
-              <div style={{
-                display: 'inline-flex',
-                alignItems: 'center',
-                gap: '1rem',
-                textDecoration: 'none',
-                cursor: 'default',
-              }}>
-                <div className="animate-logo">
-                  <BrandIcon size={56} />
-                </div>
-                <BrandTitle size="2.15rem" letterSpacing="0.04em" />
-              </div>
+          <div style={{ maxWidth: '460px', width: '100%', margin: '0 auto' }}>
+            <div style={{ marginBottom: '2rem', display: 'inline-flex', alignItems: 'center', gap: '0.9rem' }}>
+              <BrandIcon size={50} />
+              <BrandTitle size="2rem" letterSpacing="0.04em" />
             </div>
 
-            {/* Título Principal */}
-            <div style={{ marginBottom: '2rem' }}>
+            <div style={{ marginBottom: '1.75rem' }}>
               <h1 style={{
-                fontSize: '2.35rem',
+                fontSize: '2.15rem',
                 fontWeight: '800',
                 letterSpacing: '-0.03em',
                 color: '#f8fafc',
-                margin: '0 0 0.5rem 0',
+                margin: '0 0 0.45rem 0',
                 lineHeight: '1.15',
               }}>
                 Iniciar sesión
               </h1>
-              <p style={{
-                fontSize: '0.95rem',
-                color: '#94a3b8',
-                margin: 0,
-                lineHeight: '1.4',
-              }}>
+              <p style={{ fontSize: '0.95rem', color: '#94a3b8', margin: 0, lineHeight: '1.45' }}>
                 Ingresa tus credenciales para acceder al sistema
               </p>
             </div>
 
-            {/* Alerta de Error */}
             {error && (
-              <div role="alert" style={{
-                padding: '0.85rem 1rem',
-                backgroundColor: 'rgba(239, 68, 68, 0.12)',
-                border: '1px solid rgba(239, 68, 68, 0.3)',
-                borderRadius: '12px',
-                color: '#fca5a5',
-                fontSize: '0.875rem',
-                marginBottom: '1.5rem',
-                display: 'flex',
-                alignItems: 'flex-start',
-                gap: '0.65rem',
-                lineHeight: '1.4',
-              }}>
-                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" style={{ flexShrink: 0, marginTop: '2px' }}>
-                  <circle cx="12" cy="12" r="10" />
-                  <line x1="12" y1="8" x2="12" y2="12" />
-                  <line x1="12" y1="16" x2="12.01" y2="16" />
-                </svg>
+              <div
+                role="alert"
+                style={{
+                  padding: '0.85rem 1rem',
+                  backgroundColor: 'rgba(239, 68, 68, 0.12)',
+                  border: '1px solid rgba(239, 68, 68, 0.3)',
+                  borderRadius: '12px',
+                  color: '#fca5a5',
+                  fontSize: '0.875rem',
+                  marginBottom: '1.35rem',
+                  display: 'flex',
+                  alignItems: 'flex-start',
+                  gap: '0.65rem',
+                  lineHeight: '1.4',
+                }}
+              >
+                <span>⚠️</span>
                 <span>{error}</span>
               </div>
             )}
 
-            {/* Formulario */}
-            <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
-              {/* Input: Correo Electrónico */}
+            <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: '1.2rem' }}>
               <div>
-                <div style={{
-                  position: 'relative',
-                  display: 'flex',
-                  alignItems: 'center',
-                }}>
-                  {/* Icono de Correo integrado a la izquierda */}
-                  <div style={{
-                    position: 'absolute',
-                    left: '1rem',
-                    color: '#94a3b8',
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    pointerEvents: 'none',
-                  }}>
-                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-                      <rect x="2" y="4" width="20" height="16" rx="2" />
-                      <path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7" />
-                    </svg>
-                  </div>
-
-                  <input
-                    type="email"
-                    required
-                    autoFocus
-                    placeholder="Correo electrónico (dominio de la empresa)"
-                    aria-label="Correo electrónico"
-                    value={email}
-                    onChange={(e) => setEmail(e.target.value)}
-                    disabled={loading}
-                    style={{
-                      width: '100%',
-                      padding: '0.95rem 1rem 0.95rem 3rem',
-                      backgroundColor: '#0b0f19',
-                      border: '1.5px solid #334155',
-                      borderRadius: '14px',
-                      color: '#f1f5f9',
-                      fontSize: '0.95rem',
-                      outline: 'none',
-                      boxSizing: 'border-box',
-                      transition: 'all 0.2s cubic-bezier(0.4, 0, 0.2, 1)',
-                    }}
-                    onFocus={(e) => {
-                      e.target.style.borderColor = '#d4f84c';
-                      e.target.style.boxShadow = '0 0 0 4px rgba(212, 248, 76, 0.12)';
-                    }}
-                    onBlur={(e) => {
-                      e.target.style.borderColor = '#334155';
-                      e.target.style.boxShadow = 'none';
-                    }}
-                  />
-                </div>
+                <label
+                  htmlFor="login-email"
+                  style={{ display: 'block', fontSize: '0.85rem', fontWeight: '600', color: '#cbd5e1', marginBottom: '0.45rem' }}
+                >
+                  Correo electrónico
+                </label>
+                <input
+                  id="login-email"
+                  type="email"
+                  required
+                  autoFocus
+                  maxLength={TEXT_LIMITS.user.email}
+                  placeholder="Correo electrónico (dominio de la empresa)"
+                  aria-label="Correo electrónico"
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  disabled={loading}
+                  style={{
+                    width: '100%',
+                    padding: '1rem 1.1rem',
+                    backgroundColor: '#0b0f19',
+                    border: '1.5px solid #334155',
+                    borderRadius: '12px',
+                    color: '#f1f5f9',
+                    fontSize: '1rem',
+                    outline: 'none',
+                    boxSizing: 'border-box',
+                  }}
+                />
               </div>
 
-              {/* Input: Contraseña */}
               <div>
-                <div style={{
-                  position: 'relative',
-                  display: 'flex',
-                  alignItems: 'center',
-                }}>
-                  {/* Icono de Candado integrado a la izquierda */}
-                  <div style={{
-                    position: 'absolute',
-                    left: '1rem',
-                    color: '#94a3b8',
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    pointerEvents: 'none',
-                  }}>
-                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
-                      <rect x="3" y="11" width="18" height="11" rx="2" ry="2" />
-                      <path d="M7 11V7a5 5 0 0 1 10 0v4" />
-                    </svg>
-                  </div>
-
+                <label
+                  htmlFor="login-password"
+                  style={{ display: 'block', fontSize: '0.85rem', fontWeight: '600', color: '#cbd5e1', marginBottom: '0.45rem' }}
+                >
+                  Contraseña
+                </label>
+                <div style={{ position: 'relative', display: 'flex', alignItems: 'center' }}>
                   <input
+                    id="login-password"
                     type={showPassword ? 'text' : 'password'}
                     required
+                    maxLength={TEXT_LIMITS.user.password}
                     placeholder="Contraseña"
                     aria-label="Contraseña"
                     value={password}
@@ -267,34 +199,24 @@ export function LoginPage() {
                     disabled={loading}
                     style={{
                       width: '100%',
-                      padding: '0.95rem 3rem 0.95rem 3rem',
+                      padding: '1rem 3.1rem 1rem 1.1rem',
                       backgroundColor: '#0b0f19',
                       border: '1.5px solid #334155',
-                      borderRadius: '14px',
+                      borderRadius: '12px',
                       color: '#f1f5f9',
-                      fontSize: '0.95rem',
+                      fontSize: '1rem',
                       outline: 'none',
                       boxSizing: 'border-box',
-                      transition: 'all 0.2s cubic-bezier(0.4, 0, 0.2, 1)',
-                    }}
-                    onFocus={(e) => {
-                      e.target.style.borderColor = '#d4f84c';
-                      e.target.style.boxShadow = '0 0 0 4px rgba(212, 248, 76, 0.12)';
-                    }}
-                    onBlur={(e) => {
-                      e.target.style.borderColor = '#334155';
-                      e.target.style.boxShadow = 'none';
                     }}
                   />
-
-                  {/* Toggle para ver contraseña */}
                   <button
                     type="button"
-                    onClick={() => setShowPassword(!showPassword)}
-                    tabIndex={-1}
+                    onClick={() => setShowPassword((prev) => !prev)}
+                    aria-label={showPassword ? 'Ocultar contraseña' : 'Ver contraseña'}
+                    title={showPassword ? 'Ocultar contraseña' : 'Ver contraseña'}
                     style={{
                       position: 'absolute',
-                      right: '0.9rem',
+                      right: '0.85rem',
                       background: 'none',
                       border: 'none',
                       cursor: 'pointer',
@@ -303,330 +225,82 @@ export function LoginPage() {
                       display: 'flex',
                       alignItems: 'center',
                       justifyContent: 'center',
-                      borderRadius: '6px',
                     }}
-                    title={showPassword ? 'Ocultar contraseña' : 'Ver contraseña'}
                   >
-                    {showPassword ? (
-                      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8">
-                        <path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19m-6.72-1.07a3 3 0 1 1-4.24-4.24" />
-                        <line x1="1" y1="1" x2="23" y2="23" />
-                      </svg>
-                    ) : (
-                      <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8">
-                        <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z" />
-                        <circle cx="12" cy="12" r="3" />
-                      </svg>
-                    )}
+                    {showPassword ? '🙈' : '👁️'}
                   </button>
                 </div>
               </div>
 
-              {/* Enlace: ¿No recuerdas tu contraseña? */}
-              <div style={{ textAlign: 'center', marginTop: '-0.25rem' }}>
+              <div style={{ textAlign: 'right', marginTop: '-0.2rem' }}>
                 <a
                   href="#recuperar"
                   onClick={(e) => {
                     e.preventDefault();
                     alert('Para restablecer su contraseña, contacte al Administrador del sistema CASETECH (admin@casetech.com).');
                   }}
-                  style={{
-                    fontSize: '0.875rem',
-                    color: '#94a3b8',
-                    textDecoration: 'none',
-                    transition: 'color 0.15s ease',
-                    fontWeight: '500',
-                  }}
-                  onMouseEnter={(e) => e.target.style.color = '#f8fafc'}
-                  onMouseLeave={(e) => e.target.style.color = '#94a3b8'}
+                  style={{ fontSize: '0.85rem', color: '#94a3b8', textDecoration: 'none', fontWeight: '500' }}
                 >
                   ¿No recuerdas tu contraseña?
                 </a>
               </div>
 
-              {/* Botón Principal Submit — Katana Lime Neón */}
               <button
                 type="submit"
                 disabled={loading || !isFormValid}
                 style={{
-                  marginTop: '0.5rem',
+                  marginTop: '0.35rem',
                   padding: '1rem 1.5rem',
-                  backgroundColor: !isFormValid ? '#334155' : loading ? '#c2e93b' : '#d4f84c',
-                  color: !isFormValid ? '#64748b' : '#0f172a',
+                  backgroundColor: !isFormValid ? '#334155' : '#2563eb',
+                  color: !isFormValid ? '#94a3b8' : '#ffffff',
                   border: 'none',
-                  borderRadius: '14px',
+                  borderRadius: '12px',
                   fontSize: '1rem',
-                  fontWeight: '800',
+                  fontWeight: '700',
                   cursor: !isFormValid ? 'not-allowed' : loading ? 'wait' : 'pointer',
                   display: 'flex',
                   alignItems: 'center',
                   justifyContent: 'center',
-                  gap: '0.65rem',
-                  transition: 'all 0.2s cubic-bezier(0.4, 0, 0.2, 1)',
-                  boxShadow: isFormValid ? '0 4px 14px rgba(212, 248, 76, 0.35), 0 1px 2px rgba(0, 0, 0, 0.05)' : 'none',
-                  letterSpacing: '-0.01em',
-                  opacity: !isFormValid ? 0.7 : loading ? 0.75 : 1,
-                }}
-                onMouseEnter={(e) => {
-                  if (!loading && isFormValid) {
-                    e.currentTarget.style.backgroundColor = '#c8ee3a';
-                    e.currentTarget.style.transform = 'translateY(-1px)';
-                    e.currentTarget.style.boxShadow = '0 6px 20px rgba(212, 248, 76, 0.45)';
-                  }
-                }}
-                onMouseLeave={(e) => {
-                  if (!loading && isFormValid) {
-                    e.currentTarget.style.backgroundColor = '#d4f84c';
-                    e.currentTarget.style.transform = 'translateY(0)';
-                    e.currentTarget.style.boxShadow = '0 4px 14px rgba(212, 248, 76, 0.35)';
-                  }
-                }}
-                onMouseDown={(e) => {
-                  if (!loading && isFormValid) e.currentTarget.style.transform = 'scale(0.98)';
-                }}
-                onMouseUp={(e) => {
-                  if (!loading && isFormValid) e.currentTarget.style.transform = 'scale(1)';
+                  gap: '0.6rem',
+                  opacity: !isFormValid ? 0.7 : loading ? 0.8 : 1,
                 }}
               >
-                {loading ? (
-                  <>
-                    <span style={{
-                      width: '18px',
-                      height: '18px',
-                      border: '2.5px solid rgba(15, 23, 42, 0.2)',
-                      borderTopColor: '#0f172a',
-                      borderRadius: '50%',
-                      display: 'inline-block',
-                      animation: 'spin 0.6s linear infinite',
-                    }} />
-                    <span>Iniciando sesión...</span>
-                  </>
-                ) : (
-                  <span>Iniciar sesión</span>
-                )}
+                {loading ? 'Iniciando sesión...' : 'Iniciar sesión'}
               </button>
             </form>
           </div>
         </div>
 
-
-        {/* ─────────────────────────────────────────────────────────────────────────
-            COLUMNA DERECHA: Mockup Katana MRP + Patrón Geométrico (7 columnas)
-            ───────────────────────────────────────────────────────────────────────── */}
-        <div style={{
-          gridColumn: 'span 12',
-          display: 'none',
-          position: 'relative',
-          alignItems: 'center',
-          justifyContent: 'center',
-          padding: '3rem',
-          backgroundColor: '#0f172a',
-          overflow: 'hidden',
-        }}
-        className="login-right-col"
-        >
-          {/* Patrón de Fondo Geométrico Sutil estilo Katana (Líneas redondeadas concéntricas) */}
-          <div style={{
-            position: 'absolute',
-            inset: 0,
-            pointerEvents: 'none',
-            display: 'flex',
+        {/* Columna derecha: Casetón de icopor animado (oculto en pantallas angostas) */}
+        <div
+          className="login-caseton-col"
+          style={{
+            display: 'none',
+            backgroundColor: '#0d1424',
+            borderLeft: '1px solid #1f2937',
+            padding: '2.5rem',
+            flexDirection: 'column',
             alignItems: 'center',
             justifyContent: 'center',
-          }}>
-            <svg
-              width="100%"
-              height="100%"
-              viewBox="0 0 800 800"
-              fill="none"
-              xmlns="http://www.w3.org/2000/svg"
-              style={{
-                width: '120%',
-                height: '120%',
-                opacity: 0.55,
-              }}
-            >
-              <rect x="80" y="80" width="640" height="640" rx="60" stroke="#cbd5e1" strokeWidth="1.5" strokeDasharray="6 6" />
-              <rect x="140" y="140" width="520" height="520" rx="48" stroke="#cbd5e1" strokeWidth="2" />
-              <rect x="200" y="200" width="400" height="400" rx="36" stroke="#94a3b8" strokeWidth="1.5" opacity="0.6" />
-              <circle cx="200" cy="200" r="4" fill="#d4f84c" />
-              <circle cx="600" cy="200" r="4" fill="#d4f84c" />
-              <circle cx="200" cy="600" r="4" fill="#cbd5e1" />
-              <circle cx="600" cy="600" r="4" fill="#cbd5e1" />
-            </svg>
-          </div>
-
-          {/* Card Flotante Centralizada tipo Mockup ERP */}
-          <div style={{
-            position: 'relative',
-            width: '100%',
-            maxWidth: '540px',
-            backgroundColor: '#ffffff',
-            borderRadius: '24px',
-            boxShadow: '0 25px 60px -15px rgba(15, 23, 42, 0.12), 0 0 0 1px rgba(226, 232, 240, 0.8)',
-            overflow: 'hidden',
-            zIndex: 5,
-            transition: 'transform 0.3s ease',
+            textAlign: 'center',
+            gap: '1rem',
           }}
-          className="animate-float"
-          >
-            {/* Barra Superior Oscura de la App */}
-            <div style={{
-              backgroundColor: '#0f172a',
-              padding: '0.85rem 1.25rem',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'space-between',
-              borderBottom: '1px solid #1e293b',
-            }}>
-              {/* Logo / Marca en la app */}
-              <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                <div style={{
-                  width: '10px',
-                  height: '10px',
-                  borderRadius: '50%',
-                  backgroundColor: '#ef4444',
-                  boxShadow: '16px 0 0 #f59e0b, 32px 0 0 #10b981',
-                }} />
-                <span style={{
-                  marginLeft: '2.5rem',
-                  fontSize: '0.85rem',
-                  fontWeight: '800',
-                  color: '#ffffff',
-                  letterSpacing: '-0.02em',
-                }}>
-                  CASETECH
-                </span>
-              </div>
-
-              {/* Tabs simulados con indicador activo en Lima Neón */}
-              <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                <div style={{ width: '28px', height: '5px', borderRadius: '3px', backgroundColor: '#334155' }} />
-                {/* Tab Activo en Lima */}
-                <div style={{
-                  width: '38px',
-                  height: '6px',
-                  borderRadius: '3px',
-                  backgroundColor: '#d4f84c',
-                  boxShadow: '0 0 10px rgba(212, 248, 76, 0.6)',
-                }} />
-                <div style={{ width: '28px', height: '5px', borderRadius: '3px', backgroundColor: '#334155' }} />
-                <div style={{ width: '28px', height: '5px', borderRadius: '3px', backgroundColor: '#334155' }} />
-                <div style={{ width: '28px', height: '5px', borderRadius: '3px', backgroundColor: '#334155' }} />
-              </div>
-            </div>
-
-            {/* Cuerpo del Mockup: Esqueleto Tenue y Mensaje de Bienvenida */}
-            <div style={{
-              padding: '3rem 2rem',
-              position: 'relative',
-              display: 'flex',
-              flexDirection: 'column',
-              alignItems: 'center',
-              textAlign: 'center',
-              backgroundColor: '#fafbfc',
-            }}>
-              {/* Esqueleto Tenue de Fondo (Grid y Filas de Datos ERP) */}
-              <div style={{
-                position: 'absolute',
-                inset: '1.25rem',
-                opacity: 0.35,
-                pointerEvents: 'none',
-                display: 'flex',
-                flexDirection: 'column',
-                gap: '0.85rem',
-              }}>
-                <div style={{ display: 'flex', gap: '0.5rem', width: '100%' }}>
-                  <div style={{ width: '80px', height: '14px', backgroundColor: '#e2e8f0', borderRadius: '4px' }} />
-                  <div style={{ width: '60px', height: '14px', backgroundColor: '#e2e8f0', borderRadius: '4px' }} />
-                  <div style={{ width: '100px', height: '14px', backgroundColor: '#e2e8f0', borderRadius: '4px', marginLeft: 'auto' }} />
-                </div>
-                <div style={{ width: '100%', height: '18px', backgroundColor: '#f1f5f9', borderRadius: '6px' }} />
-                <div style={{ width: '100%', height: '18px', backgroundColor: '#f1f5f9', borderRadius: '6px' }} />
-                <div style={{ width: '100%', height: '18px', backgroundColor: '#f1f5f9', borderRadius: '6px' }} />
-                <div style={{ width: '100%', height: '18px', backgroundColor: '#f1f5f9', borderRadius: '6px' }} />
-                <div style={{ width: '100%', height: '18px', backgroundColor: '#f1f5f9', borderRadius: '6px' }} />
-              </div>
-
-              {/* Contenido en Primer Plano */}
-              <div style={{
-                position: 'relative',
-                zIndex: 2,
-                display: 'flex',
-                flexDirection: 'column',
-                alignItems: 'center',
-                padding: '1.5rem 0',
-              }}>
-                {/* Icono de Producción / Celebración (Estilo Katana) */}
-                <div style={{
-                  width: '64px',
-                  height: '64px',
-                  borderRadius: '20px',
-                  backgroundColor: '#ffffff',
-                  boxShadow: '0 8px 24px rgba(15, 23, 42, 0.08), 0 0 0 1px #e2e8f0',
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  marginBottom: '1.25rem',
-                  position: 'relative',
-                }}>
-                  <svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="#0f172a" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                    <path d="M18 20V10" />
-                    <path d="M12 20V4" />
-                    <path d="M6 20v-6" />
-                  </svg>
-                  {/* Punto Neón Acéntico */}
-                  <span style={{
-                    position: 'absolute',
-                    top: '-3px',
-                    right: '-3px',
-                    width: '12px',
-                    height: '12px',
-                    backgroundColor: '#d4f84c',
-                    borderRadius: '50%',
-                    border: '2px solid #ffffff',
-                    boxShadow: '0 0 8px rgba(212, 248, 76, 0.8)',
-                  }} />
-                </div>
-
-                {/* Título de Marca */}
-                <h3 style={{
-                  fontSize: '1.75rem',
-                  fontWeight: '800',
-                  color: '#0f172a',
-                  margin: '0 0 0.5rem 0',
-                  letterSpacing: '-0.025em',
-                }}>
-                  ¡Todo listo para producir!
-                </h3>
-
-                {/* Subtítulo Actualizado */}
-                <p style={{
-                  fontSize: '0.95rem',
-                  color: '#64748b',
-                  margin: 0,
-                  maxWidth: '340px',
-                  lineHeight: '1.45',
-                  fontWeight: '500',
-                }}>
-                  (acceso al sistema integral CASETECH)
-                </p>
-              </div>
-            </div>
-          </div>
+        >
+          <IcoporCaseton />
+          <p style={{ fontSize: '0.9rem', color: '#94a3b8', margin: 0, maxWidth: '240px', lineHeight: '1.5' }}>
+            Control integral de inventario, recetas BOM y producción CASETECH
+          </p>
         </div>
-
       </div>
 
-      {/* Reglas CSS Responsivas para breakpoints Desktop (lg:grid-cols-12) */}
       <style>{`
-        @media (min-width: 1024px) {
-          .login-left-col {
-            grid-column: span 5 !important;
-            padding: 3.5rem 4rem !important;
-          }
-          .login-right-col {
+        @media (min-width: 768px) {
+          .login-form-col {
             grid-column: span 7 !important;
+            padding: 3.25rem 3rem !important;
+          }
+          .login-caseton-col {
+            grid-column: span 5 !important;
             display: flex !important;
           }
         }
