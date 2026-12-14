@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { validateOrderForm } from '../utils/validateOrderForm';
+import { countWords, validateOrderForm } from '../utils/validateOrderForm';
 
 // Fecha fija: los tests no dependen del día en que se corran (FIRST: Repeatable).
 const HOY = '2026-11-20';
@@ -77,13 +77,15 @@ describe('validateOrderForm', () => {
     expect(errores.tipo_caseton_id).toBe('Seleccione un tipo de casetón.');
   });
 
+  // Revisión del proyecto (#209): el límite es de 1000 CARACTERES, igual que el backend.
+  // Antes eran 200 palabras y 150 palabras (~1.100 caracteres) pasaban aquí pero daban 422.
   it.each([
     [0, false], // opcional (vacío)
-    [200, false], // límite exacto: 200 palabras es válido
-    [201, true], // 201 palabras supera el límite
-  ])('observaciones con %i palabras → ¿error? %s', (cantidadPalabras, hayError) => {
+    [1000, false], // límite exacto: 1000 caracteres es válido
+    [1001, true], // 1001 caracteres supera el límite
+  ])('observaciones con %i caracteres → ¿error? %s', (cantidadCaracteres, hayError) => {
     // Arrange
-    const observaciones = Array.from({ length: cantidadPalabras }, () => 'palabra').join(' ');
+    const observaciones = 'x'.repeat(cantidadCaracteres);
 
     // Act
     const errores = validateOrderForm({ ...pedidoValido, observaciones }, HOY);
@@ -91,5 +93,29 @@ describe('validateOrderForm', () => {
     // Assert
     expect('observaciones' in errores).toBe(hayError);
   });
-});
 
+  it('150 palabras de más de 1000 caracteres ya no pasan (antes sí, y el backend daba 422)', () => {
+    const observaciones = Array.from({ length: 150 }, () => 'materiales').join(' ');
+    expect(observaciones.length).toBeGreaterThan(1000);
+
+    expect(validateOrderForm({ ...pedidoValido, observaciones }, HOY).observaciones)
+      .toBe('Las observaciones no pueden superar los 1000 caracteres.');
+  });
+
+  it.each([
+    ['2147483647', false], // el INTEGER más grande de PostgreSQL
+    ['2147483648', true], // uno más ya no cabe (daba 500)
+  ])('cantidad %s → ¿error? %s', (cantidad, hayError) => {
+    expect('cantidad' in validateOrderForm({ ...pedidoValido, cantidad }, HOY)).toBe(hayError);
+  });
+
+  it('rechaza un cliente de más de 255 caracteres', () => {
+    expect(validateOrderForm({ ...pedidoValido, cliente: 'a'.repeat(256) }, HOY).cliente)
+      .toBe('El nombre del cliente no puede superar los 255 caracteres.');
+  });
+
+  it('countWords sigue contando palabras', () => {
+    expect(countWords('  dos   palabras ')).toBe(2);
+    expect(countWords('')).toBe(0);
+  });
+});

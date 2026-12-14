@@ -195,4 +195,14 @@ describe('UserModal (crear y editar cuentas)', () => {
     // Assert: las 3 formas cierran
     expect(onClose).toHaveBeenCalledTimes(3);
   });
+
+  // Revisión del proyecto (#210): cada campo tiene su máximo, igual que el backend.
+  it.each([
+    [/nombre completo/i, '255'],
+    [/correo electrónico/i, '254'],
+    [/contraseña/i, '128'],
+  ])('el campo %s no acepta más de %s caracteres', (etiqueta, maximo) => {
+    abrirModal();
+    expect(screen.getByLabelText(etiqueta)).toHaveAttribute('maxLength', maximo);
+  });
 });

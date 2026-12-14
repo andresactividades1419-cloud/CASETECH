@@ -31,4 +31,13 @@ export class OrdersPage {
   fila(cliente) {
     return this.page.getByText(cliente, { exact: true }).locator('..');
   }
+
+  // ¿Qué? Abre el menú ⋮ del pedido y elige "Iniciar Producción" (revisión, #209).
+  // ¿Para qué? Las acciones ya no son botones sueltos en la fila: están en el menú.
+  // ¿Impacto? El menú se dibuja fuera de la fila (en un portal), por eso el menuitem
+  //           se busca en toda la página y no dentro de la fila.
+  async iniciarProduccion(cliente) {
+    await this.fila(cliente).getByRole('button', { name: /acciones del pedido/i }).click();
+    await this.page.getByRole('menuitem', { name: /iniciar producción/i }).click();
+  }
 }

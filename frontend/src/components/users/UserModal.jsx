@@ -4,6 +4,11 @@
 
 import React, { useEffect, useState } from 'react';
 import { primaryButtonStyle } from '../../styles/buttons';
+import { TEXT_LIMITS } from '../../utils/fieldLimits';
+
+// ¿Qué? Máximos de cada campo, los mismos del backend (revisión, #210).
+// ¿Para qué? Que la persona no pueda escribir más de lo que la base de datos guarda.
+const LIMITS = TEXT_LIMITS.user;
 
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const PASSWORD_REGEX = /^(?=.*[A-Z])(?=.*\d).{8,}$/;
@@ -160,6 +165,7 @@ export function UserModal({ isOpen, onClose, user, onSave, isSubmitting, errorMe
               type="text"
               required
               placeholder="Ej: Carlos Gómez"
+              maxLength={LIMITS.nombre_completo}
               value={formData.nombre_completo}
               onChange={(e) => {
                 setFormData({ ...formData, nombre_completo: e.target.value });
@@ -191,6 +197,7 @@ export function UserModal({ isOpen, onClose, user, onSave, isSubmitting, errorMe
               type="email"
               required
               placeholder="usuario@casetech.com"
+              maxLength={LIMITS.email}
               value={formData.email}
               onChange={(e) => {
                 setFormData({ ...formData, email: e.target.value });
@@ -222,6 +229,7 @@ export function UserModal({ isOpen, onClose, user, onSave, isSubmitting, errorMe
               type="password"
               required={!isEditing}
               placeholder={isEditing ? '•••••••• (dejar en blanco para conservar)' : 'Contraseña segura'}
+              maxLength={LIMITS.password}
               value={formData.password}
               onChange={(e) => {
                 setFormData({ ...formData, password: e.target.value });

@@ -15,11 +15,10 @@ import productTypesApi from '../../api/productTypesApi';
 import ordersApi from '../../api/ordersApi';
 import { primaryButtonStyle } from '../../styles/buttons';
 import { getLocalToday } from '../../utils/dateUtils';
-import {
-  countWords,
-  MAX_OBSERVACIONES_WORDS,
-  validateOrderForm,
-} from '../../utils/validateOrderForm';
+import { MAX_OBSERVACIONES_CHARS, validateOrderForm } from '../../utils/validateOrderForm';
+import CharCounter from '../common/CharCounter';
+import { NUMBER_LIMITS, TEXT_LIMITS } from '../../utils/fieldLimits';
+import { sortOptions } from '../../utils/sortList';
 
 /* ─── Estilos base reutilizables ────────────────────────────────────────── */
 
@@ -123,7 +122,6 @@ export function OrderModal({ isOpen, onClose, onSuccess }) {
   const validate = getValidationErrors;
   const validationErrors = getValidationErrors();
   const isFormValid = Object.keys(validationErrors).length === 0;
-  const observacionesWordCount = countWords(form.observaciones);
   const observacionesError = errors.observaciones || validationErrors.observaciones;
 
   // ── Submit ─────────────────────────────────────────────────────────────
@@ -248,6 +246,7 @@ export function OrderModal({ isOpen, onClose, onSuccess }) {
               value={form.cliente}
               onChange={handleChange}
               placeholder="Ej: Constructora El Pinar S.A.S."
+              maxLength={TEXT_LIMITS.order.cliente}
               style={{
                 ...INPUT_STYLE,
                 borderColor: errors.cliente ? '#ef4444' : '#334155',
@@ -283,7 +282,8 @@ export function OrderModal({ isOpen, onClose, onSuccess }) {
               <option value="">
                 {loadingTypes ? 'Cargando tipos...' : '— Selecciona un tipo —'}
               </option>
-              {productTypes.map((t) => (
+              {/* Tipos de casetón en orden alfabético (revisión, #209) */}
+              {sortOptions(productTypes, (t) => t.nombre).map((t) => (
                 <option key={t.id} value={t.id}>
                   {t.nombre}
                 </option>
@@ -313,6 +313,7 @@ export function OrderModal({ isOpen, onClose, onSuccess }) {
                 value={form.cantidad}
                 onChange={handleChange}
                 min={1}
+                max={NUMBER_LIMITS.orderQuantity}
                 step={1}
                 placeholder="Ej: 100"
                 style={{
@@ -358,6 +359,8 @@ export function OrderModal({ isOpen, onClose, onSuccess }) {
               value={form.observaciones}
               onChange={handleChange}
               rows={3}
+              maxLength={MAX_OBSERVACIONES_CHARS}
+              aria-describedby="om-obs-contador"
               placeholder="Instrucciones especiales, referencia de obra, condiciones de entrega..."
               style={{
                 ...INPUT_STYLE,
@@ -372,12 +375,8 @@ export function OrderModal({ isOpen, onClose, onSuccess }) {
               <span style={{ ...ERROR_STYLE, marginTop: 0 }}>
                 {observacionesError || ''}
               </span>
-              <span style={{
-                fontSize: '0.75rem',
-                color: observacionesWordCount > MAX_OBSERVACIONES_WORDS ? '#f87171' : '#64748b',
-                marginLeft: 'auto',
-              }}>
-                {observacionesWordCount} / {MAX_OBSERVACIONES_WORDS} palabras
+              <span style={{ marginLeft: 'auto' }}>
+                <CharCounter id="om-obs-contador" value={form.observaciones} max={MAX_OBSERVACIONES_CHARS} />
               </span>
             </div>
           </div>

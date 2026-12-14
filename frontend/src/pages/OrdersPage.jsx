@@ -14,6 +14,11 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import ordersApi from '../api/ordersApi';
 import OrderModal from '../components/orders/OrderModal';
 import RecipePreviewModal from '../components/orders/RecipePreviewModal';
+import PurchaseModal from '../components/purchases/PurchaseModal';
+import ActionsMenu from '../components/common/ActionsMenu';
+import SortSelect from '../components/common/SortSelect';
+import { SORT_MODES, sortList } from '../utils/sortList';
+import { TEXT_LIMITS } from '../utils/fieldLimits';
 import { useAuth } from '../context/AuthContext';
 import { formatLocalDate } from '../utils/dateUtils';
 
@@ -192,6 +197,10 @@ export function OrdersPage() {
   // ── Modal ────────────────────────────────────────────────────
   const [modalOpen, setModalOpen] = useState(false);
   const [previewOrder, setPreviewOrder] = useState(null);
+  // ¿Qué? Líneas sugeridas para la compra de los materiales faltantes (null = modal cerrado).
+  const [purchaseItems, setPurchaseItems] = useState(null);
+  // ¿Qué? Orden de la lista: por defecto los más recientes; "Cliente A → Z" la ordena alfabéticamente.
+  const [sortMode, setSortMode] = useState(SORT_MODES.NEWEST);
 
   // ── Toasts ───────────────────────────────────────────────────────────
   const [stockError, setStockError] = useState('');
@@ -243,13 +252,17 @@ export function OrdersPage() {
 
   useEffect(() => {
     setCurrentPage(1);
-  }, [estadoFilter, debouncedCliente]);
+  }, [estadoFilter, debouncedCliente, sortMode]);
 
-  // ── Paginación (10 pedidos por página) ───────────────────────────────
-  const totalPages = Math.max(1, Math.ceil(orders.length / ITEMS_PER_PAGE));
+  // ── Orden y paginación (10 pedidos por página) ───────────────────────
+  const orderedOrders = sortList(orders, sortMode, {
+    getText: (o) => o.cliente,
+    getDate: (o) => o.created_at,
+  });
+  const totalPages = Math.max(1, Math.ceil(orderedOrders.length / ITEMS_PER_PAGE));
   const safePage = Math.min(currentPage, totalPages);
   const startIndex = (safePage - 1) * ITEMS_PER_PAGE;
-  const paginatedOrders = orders.slice(startIndex, startIndex + ITEMS_PER_PAGE);
+  const paginatedOrders = orderedOrders.slice(startIndex, startIndex + ITEMS_PER_PAGE);
 
   // ── Métricas derivadas ───────────────────────────────────────────────
   const metrics = {
@@ -321,6 +334,16 @@ export function OrdersPage() {
         onClose={() => setPreviewOrder(null)}
         onConfirmStart={(order) => handleStatusChange(order, 'EN_PRODUCCION')}
         isStarting={actionLoading === previewOrder?.id}
+        // Solo el ADMINISTRADOR registra compras: al OPERARIO no se le muestra el atajo.
+        onBuyMissing={isAdmin ? (items) => { setPreviewOrder(null); setPurchaseItems(items); } : undefined}
+      />
+
+      {/* Compra de los materiales faltantes, con las líneas ya cargadas (revisión, #209) */}
+      <PurchaseModal
+        isOpen={purchaseItems !== null}
+        initialItems={purchaseItems}
+        onClose={() => setPurchaseItems(null)}
+        onSuccess={(message) => setSuccessMsg(`${message} Ya puede iniciar la producción del pedido.`)}
       />
 
 
@@ -430,6 +453,8 @@ export function OrdersPage() {
         {/* Separador */}
         <div style={{ width: '1px', height: '28px', backgroundColor: '#1f2937', margin: '0 0.25rem' }} />
 
+        <SortSelect id="orders-sort" value={sortMode} onChange={setSortMode} textLabel="Cliente" />
+
         {/* Buscador de cliente */}
         <div style={{ position: 'relative', flex: '1', minWidth: '220px' }}>
           <span style={{ position: 'absolute', left: '0.75rem', top: '50%', transform: 'translateY(-50%)', color: '#475569', fontSize: '0.9rem' }}>
@@ -441,6 +466,8 @@ export function OrdersPage() {
             value={clienteSearch}
             onChange={(e) => setClienteSearch(e.target.value)}
             placeholder="Buscar por cliente..."
+            aria-label="Buscar pedidos por cliente"
+            maxLength={TEXT_LIMITS.search}
             style={{
               width: '100%',
               padding: '0.5rem 0.75rem 0.5rem 2.25rem',
@@ -496,7 +523,7 @@ export function OrdersPage() {
         {/* Cabecera de la tabla */}
         <div style={{
           display: 'grid',
-          gridTemplateColumns: '140px 1fr 1fr 80px 100px 140px 200px',
+          gridTemplateColumns: '140px 1fr 1fr 80px 100px 140px 70px',
           padding: '0.75rem 1.25rem',
           backgroundColor: '#0d131f',
           borderBottom: '1px solid #1f2937',
@@ -655,7 +682,7 @@ function OrderRow({ order, idx, isActionLoading, onStatusChange, onPreviewRecipe
     <div
       style={{
         display: 'grid',
-        gridTemplateColumns: '140px 1fr 1fr 80px 100px 140px 200px',
+        gridTemplateColumns: '140px 1fr 1fr 80px 100px 140px 70px',
         padding: '0.9rem 1.25rem',
         borderBottom: '1px solid #1a2332',
         backgroundColor: isEven ? 'transparent' : 'rgba(255,255,255,0.015)',
@@ -724,98 +751,32 @@ function ActionButtons({ order, isLoading, onStatusChange, onPreviewRecipe }) {
     );
   }
 
-  const btnBase = {
-    padding: '0.3rem 0.65rem',
-    borderRadius: '6px',
-    fontSize: '0.75rem',
-    fontWeight: '600',
-    cursor: 'pointer',
-    border: '1px solid transparent',
-    transition: 'all 0.12s ease',
+  // ¿Qué? Las acciones de cada pedido van en el menú ⋮ (revisión, #209), con los colores
+  //       compartidos: verde = avanzar (iniciar, completar), rojo = cancelar.
+  const cancelar = {
+    label: 'Cancelar pedido', icon: '✖', variant: 'danger', onClick: () => onStatusChange(order, 'CANCELADO'),
   };
+  const itemsByEstado = {
+    PENDIENTE: [
+      { label: 'Iniciar Producción', icon: '⚙️', variant: 'success', onClick: () => onPreviewRecipe(order) },
+      cancelar,
+    ],
+    EN_PRODUCCION: [
+      { label: 'Completar', icon: '✅', variant: 'success', onClick: () => onStatusChange(order, 'COMPLETADO') },
+      cancelar,
+    ],
+  };
+  const items = itemsByEstado[order.estado];
 
-  switch (order.estado) {
-    case 'PENDIENTE':
-      return (
-        <div style={{ display: 'flex', gap: '0.4rem', flexWrap: 'wrap' }}>
-          <button
-            id={`btn-iniciar-${order.id}`}
-            title="Previsualizar balance BOM e iniciar producción"
-            onClick={() => onPreviewRecipe(order)}
-            style={{
-              ...btnBase,
-              backgroundColor: 'rgba(56,189,248,0.12)',
-              color: '#38bdf8',
-              borderColor: 'rgba(56,189,248,0.3)',
-            }}
-            onMouseEnter={(e) => { e.currentTarget.style.backgroundColor = 'rgba(56,189,248,0.25)'; }}
-            onMouseLeave={(e) => { e.currentTarget.style.backgroundColor = 'rgba(56,189,248,0.12)'; }}
-          >
-            ⚙️ Iniciar Producción
-          </button>
-          <button
-            id={`btn-cancelar-${order.id}`}
-            onClick={() => onStatusChange(order, 'CANCELADO')}
-            style={{
-              ...btnBase,
-              backgroundColor: 'rgba(248,113,113,0.08)',
-              color: '#f87171',
-              borderColor: 'rgba(248,113,113,0.2)',
-            }}
-            onMouseEnter={(e) => { e.currentTarget.style.backgroundColor = 'rgba(248,113,113,0.2)'; }}
-            onMouseLeave={(e) => { e.currentTarget.style.backgroundColor = 'rgba(248,113,113,0.08)'; }}
-          >
-            ✖ Cancelar
-          </button>
-        </div>
-      );
-
-
-    case 'EN_PRODUCCION':
-      return (
-        <div style={{ display: 'flex', gap: '0.4rem', flexWrap: 'wrap' }}>
-          <button
-            id={`btn-completar-${order.id}`}
-            onClick={() => onStatusChange(order, 'COMPLETADO')}
-            style={{
-              ...btnBase,
-              backgroundColor: 'rgba(52,211,153,0.12)',
-              color: '#34d399',
-              borderColor: 'rgba(52,211,153,0.3)',
-            }}
-            onMouseEnter={(e) => { e.currentTarget.style.backgroundColor = 'rgba(52,211,153,0.25)'; }}
-            onMouseLeave={(e) => { e.currentTarget.style.backgroundColor = 'rgba(52,211,153,0.12)'; }}
-          >
-            ✅ Completar
-          </button>
-          <button
-            id={`btn-cancelar-prod-${order.id}`}
-            onClick={() => onStatusChange(order, 'CANCELADO')}
-            style={{
-              ...btnBase,
-              backgroundColor: 'rgba(248,113,113,0.08)',
-              color: '#f87171',
-              borderColor: 'rgba(248,113,113,0.2)',
-            }}
-            onMouseEnter={(e) => { e.currentTarget.style.backgroundColor = 'rgba(248,113,113,0.2)'; }}
-            onMouseLeave={(e) => { e.currentTarget.style.backgroundColor = 'rgba(248,113,113,0.08)'; }}
-          >
-            ✖ Cancelar
-          </button>
-        </div>
-      );
-
-    case 'COMPLETADO':
-    case 'CANCELADO':
-      return (
-        <span style={{ fontSize: '0.75rem', color: '#334155', fontStyle: 'italic' }}>
-          Estado final
-        </span>
-      );
-
-    default:
-      return null;
+  if (!items) {
+    return (
+      <span style={{ fontSize: '0.75rem', color: '#475569', fontStyle: 'italic' }}>
+        Estado final
+      </span>
+    );
   }
+
+  return <ActionsMenu label={`Acciones del pedido ${order.codigo_pedido}`} items={items} />;
 }
 
 export default OrdersPage;

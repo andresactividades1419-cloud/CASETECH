@@ -5,9 +5,14 @@
  * - Cabecera con datos del proveedor, fecha, código de orden y usuario registrador.
  * - Tabla con el desglose de materias primas abastecidas, cantidades, precios unitarios y subtotales.
  * - Gran total en moneda COP.
+ *
+ * Revisión del proyecto (#209): materiales en orden alfabético, se cierra con Escape y el
+ * botón "Cerrar" usa el color neutro compartido (styles/buttons.js).
  */
 
-import React from 'react';
+import React, { useEffect } from 'react';
+import { actionButtonStyle } from '../../styles/buttons';
+import { sortOptions } from '../../utils/sortList';
 
 const formatCOP = (val) => {
   return new Intl.NumberFormat('es-CO', {
@@ -19,6 +24,14 @@ const formatCOP = (val) => {
 };
 
 export function PurchaseDetailModal({ isOpen, onClose, purchase }) {
+  // ¿Qué? Escape cierra el detalle, como en los demás modales.
+  useEffect(() => {
+    if (!isOpen) return undefined;
+    const onKey = (e) => { if (e.key === 'Escape') onClose(); };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [isOpen, onClose]);
+
   if (!isOpen || !purchase) return null;
 
   return (
@@ -79,7 +92,9 @@ export function PurchaseDetailModal({ isOpen, onClose, purchase }) {
             </div>
           </div>
           <button
+            type="button"
             onClick={onClose}
+            aria-label="Cerrar detalle"
             style={{
               background: 'transparent',
               border: 'none',
@@ -143,7 +158,7 @@ export function PurchaseDetailModal({ isOpen, onClose, purchase }) {
                 </tr>
               </thead>
               <tbody>
-                {(purchase.items || []).map((it) => (
+                {sortOptions(purchase.items || [], (it) => it.material_nombre || '').map((it) => (
                   <tr key={it.id} style={{ borderBottom: '1px solid #1e293b' }}>
                     <td style={{ padding: '0.65rem 0.85rem' }}>
                       <div style={{ fontWeight: '600', color: '#f8fafc' }}>
@@ -183,16 +198,7 @@ export function PurchaseDetailModal({ isOpen, onClose, purchase }) {
           <button
             type="button"
             onClick={onClose}
-            style={{
-              padding: '0.55rem 1.25rem',
-              backgroundColor: '#334155',
-              border: 'none',
-              borderRadius: '8px',
-              color: '#f8fafc',
-              fontSize: '0.85rem',
-              fontWeight: '600',
-              cursor: 'pointer',
-            }}
+            style={{ ...actionButtonStyle('neutral'), padding: '0.55rem 1.25rem', fontSize: '0.85rem' }}
           >
             Cerrar
           </button>

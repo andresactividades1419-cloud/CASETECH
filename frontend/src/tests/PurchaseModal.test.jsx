@@ -1,4 +1,4 @@
-import { render, screen, waitFor } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import PurchaseModal from '../components/purchases/PurchaseModal';
@@ -310,5 +310,67 @@ describe('PurchaseModal (registro de compras)', () => {
 
     // Assert
     expect(onClose).toHaveBeenCalledTimes(2);
+  });
+
+  // ── Revisión del proyecto (#209) ─────────────────────────────────────────────
+  it('muestra los materiales en orden alfabético', async () => {
+    render(<PurchaseModal isOpen onClose={vi.fn()} onSuccess={vi.fn()} />);
+    const lista = screen.getByLabelText('Material de la línea 1');
+    await within(lista).findByRole('option', { name: /cemento gris/i });
+
+    const opciones = within(lista).getAllByRole('option').slice(1).map((o) => o.textContent);
+    expect(opciones).toEqual(['Arena lavada (m3)', 'Cemento gris (kg)']);
+  });
+
+  it('llega con los materiales faltantes ya cargados y el precio vacío', async () => {
+    // Arrange: el material 99 no vino entre los 100 primeros: se agrega igual a la lista.
+    const sugeridos = [
+      { material_id: 10, material_nombre: 'Cemento gris', unidad_medida: 'kg', cantidad: 88 },
+      { material_id: 99, material_nombre: 'Varilla 3/8', unidad_medida: 'm', cantidad: 13 },
+    ];
+    render(<PurchaseModal isOpen onClose={vi.fn()} onSuccess={vi.fn()} initialItems={sugeridos} />);
+    await screen.findByRole('option', { name: /aceros del valle/i });
+
+    // Assert
+    expect(screen.getByRole('status')).toHaveTextContent(/se cargaron 2 material\(es\) faltante\(s\)/i);
+    expect(screen.getByLabelText('Material de la línea 1')).toHaveValue('10');
+    expect(screen.getByLabelText('Cantidad de la línea 1')).toHaveValue(88);
+    expect(screen.getByLabelText('Material de la línea 2')).toHaveValue('99');
+    expect(screen.getByLabelText('Cantidad de la línea 2')).toHaveValue(13);
+    expect(screen.getByLabelText('Precio unitario de la línea 1')).toHaveValue(null);
+  });
+
+  it.each([
+    ['1000000000', '5'], // cantidad que no cabe en NUMERIC(12,3)
+    ['1.2345', '5'], // 4 decimales en la cantidad
+    ['2', '10.555'], // 3 decimales en el precio (NUMERIC(12,2))
+  ])('cantidad %s y precio %s bloquean el registro', async (cantidad, precio) => {
+    const user = userEvent.setup();
+    render(<PurchaseModal isOpen onClose={vi.fn()} onSuccess={vi.fn()} />);
+    await screen.findByRole('option', { name: /aceros del valle/i });
+    await waitFor(() => expect(screen.getByLabelText(/proveedor/i)).toHaveFocus());
+
+    await user.selectOptions(screen.getByLabelText(/proveedor/i), '1');
+    await user.selectOptions(screen.getByLabelText('Material de la línea 1'), '10');
+    await user.type(screen.getByLabelText('Cantidad de la línea 1'), cantidad);
+    await user.type(screen.getByLabelText('Precio unitario de la línea 1'), precio);
+
+    expect(screen.getByRole('button', { name: /confirmar compra/i })).toBeDisabled();
+    await user.click(screen.getByRole('button', { name: /confirmar compra/i }));
+    expect(purchasesApi.createPurchase).not.toHaveBeenCalled();
+  });
+
+  it('las observaciones no pasan de 500 caracteres', async () => {
+    const user = userEvent.setup();
+    render(<PurchaseModal isOpen onClose={vi.fn()} onSuccess={vi.fn()} />);
+    await screen.findByRole('option', { name: /aceros del valle/i });
+    await waitFor(() => expect(screen.getByLabelText(/proveedor/i)).toHaveFocus());
+    const campo = screen.getByLabelText(/observaciones/i);
+
+    await user.click(campo);
+    await user.paste('x'.repeat(600));
+
+    expect(campo.value).toHaveLength(500);
+    expect(screen.getByText('500 / 500 caracteres')).toBeInTheDocument();
   });
 });
