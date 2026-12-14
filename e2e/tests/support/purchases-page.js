@@ -10,7 +10,9 @@ export class PurchasesPage {
   constructor(page) {
     this.page = page;
     this.botonRegistrar = page.getByRole('button', { name: /registrar compra/i });
-    this.proveedor = page.getByLabel(/proveedor/i);
+    // ¿Qué? "Empieza con Proveedor" (revisión, #209): la página ahora también tiene el filtro
+    //       "Filtrar por proveedor"; con /proveedor/i Playwright encontraba 2 campos y fallaba.
+    this.proveedor = page.getByLabel(/^proveedor/i);
     this.botonConfirmar = page.getByRole('button', { name: /confirmar compra/i });
   }
 
