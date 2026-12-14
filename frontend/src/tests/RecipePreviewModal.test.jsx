@@ -248,7 +248,7 @@ describe('RecipePreviewModal (previsualización BOM)', () => {
     ).toBeDisabled();
   });
 
-  it('cierra al hacer clic en Cancelar, en × o al presionar Escape', async () => {
+  it('ya no tiene botón "Cancelar": se cierra con × o con Escape (revisión, #209)', async () => {
     // Arrange
     ordersApi.getRecipePreview.mockResolvedValue(previewFactible);
     const onClose = vi.fn();
@@ -265,13 +265,15 @@ describe('RecipePreviewModal (previsualización BOM)', () => {
     );
     await screen.findByText(/stock suficiente/i);
 
+    // Assert: el botón Cancelar ya no existe
+    expect(screen.queryByRole('button', { name: /cancelar/i })).not.toBeInTheDocument();
+
     // Act
-    await user.click(screen.getByRole('button', { name: /cancelar/i }));
-    await user.click(screen.getByRole('button', { name: '×' }));
+    await user.click(screen.getByRole('button', { name: 'Cerrar' }));
     await user.keyboard('{Escape}');
 
     // Assert
-    expect(onClose).toHaveBeenCalledTimes(3);
+    expect(onClose).toHaveBeenCalledTimes(2);
   });
 
   it('muestra "Iniciando Producción..." y deshabilita botones cuando isStarting es true', async () => {
@@ -291,7 +293,55 @@ describe('RecipePreviewModal (previsualización BOM)', () => {
 
     // Assert
     expect(await screen.findByText(/iniciando producción\.\.\./i)).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /cancelar/i })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Cerrar' })).toBeDisabled();
     expect(screen.getByRole('button', { name: /iniciando producción/i })).toBeDisabled();
+  });
+
+  // ── Revisión del proyecto (#209): atajo "Comprar materiales faltantes" ──────────
+  const previewConMinimo = {
+    es_viable: false,
+    materiales: [
+      { material_id: 1, material_nombre: 'Lona 600D', unidad_medida: 'm2', deficit: 30, stock_minimo: 50, suficiente: false },
+      { material_id: 2, material_nombre: 'Guadua', unidad_medida: 'und', deficit: 0, stock_minimo: 5, suficiente: true },
+    ],
+  };
+
+  it('con déficit, el administrador puede comprar lo que falta con la cantidad sugerida', async () => {
+    // Arrange
+    ordersApi.getRecipePreview.mockResolvedValue(previewConMinimo);
+    const onBuyMissing = vi.fn();
+    const user = userEvent.setup();
+    render(
+      <RecipePreviewModal order={pedido} isOpen onClose={vi.fn()} onConfirmStart={vi.fn()} isStarting={false} onBuyMissing={onBuyMissing} />,
+    );
+
+    // Act
+    await user.click(await screen.findByRole('button', { name: /comprar materiales faltantes/i }));
+
+    // Assert: solo la Lona (la Guadua alcanza); (30 + 50) × 1,10 = 88
+    expect(onBuyMissing).toHaveBeenCalledWith([
+      { material_id: 1, material_nombre: 'Lona 600D', unidad_medida: 'm2', cantidad: 88 },
+    ]);
+  });
+
+  it('sin onBuyMissing (operario) no aparece el botón de comprar', async () => {
+    ordersApi.getRecipePreview.mockResolvedValue(previewConMinimo);
+    render(<RecipePreviewModal order={pedido} isOpen onClose={vi.fn()} onConfirmStart={vi.fn()} isStarting={false} />);
+
+    await screen.findByText(/déficit de materiales detectado/i);
+
+    expect(screen.queryByRole('button', { name: /comprar materiales faltantes/i })).not.toBeInTheDocument();
+  });
+
+  it('con stock suficiente no aparece el botón de comprar y confirmar es verde', async () => {
+    ordersApi.getRecipePreview.mockResolvedValue(previewFactible);
+    render(
+      <RecipePreviewModal order={pedido} isOpen onClose={vi.fn()} onConfirmStart={vi.fn()} isStarting={false} onBuyMissing={vi.fn()} />,
+    );
+
+    const confirmar = await screen.findByRole('button', { name: /confirmar inicio de producción/i });
+
+    expect(screen.queryByRole('button', { name: /comprar materiales faltantes/i })).not.toBeInTheDocument();
+    expect(confirmar).toHaveStyle({ backgroundColor: '#16a34a' });
   });
 });

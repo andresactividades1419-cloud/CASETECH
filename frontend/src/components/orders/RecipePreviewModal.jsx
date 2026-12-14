@@ -3,13 +3,24 @@
  *
  * Muestra la explosión de materiales requeridos vs disponibles en inventario
  * antes de confirmar el paso a producción.
+ *
+ * Revisión del proyecto (#209):
+ * - Se quitó el botón "Cancelar" (se cierra con ✕ o con Escape).
+ * - Si falta material, el ADMINISTRADOR ve "Comprar materiales faltantes": abre el
+ *   formulario de compra con esos materiales y una cantidad sugerida ya cargados.
+ * - "Confirmar Inicio de Producción" es verde, igual que las demás confirmaciones.
  */
 
 import React, { useEffect, useState } from 'react';
 import ordersApi from '../../api/ordersApi';
-import { primaryButtonStyle } from '../../styles/buttons';
+import { actionButtonStyle } from '../../styles/buttons';
+import { buildMissingPurchaseItems } from '../../utils/purchaseSuggestion';
 
-export function RecipePreviewModal({ order, isOpen, onClose, onConfirmStart, isStarting }) {
+/**
+ * @param {Function} [onBuyMissing] - Recibe las líneas sugeridas para la compra. Si no se
+ *        pasa (por ejemplo, para el OPERARIO), el botón de comprar no aparece.
+ */
+export function RecipePreviewModal({ order, isOpen, onClose, onConfirmStart, isStarting, onBuyMissing }) {
   const [preview, setPreview] = useState(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
@@ -42,6 +53,10 @@ export function RecipePreviewModal({ order, isOpen, onClose, onConfirmStart, isS
   }, [isOpen, onClose]);
 
   if (!isOpen) return null;
+
+  const isFeasibleNow = Boolean(preview?.es_factible ?? preview?.es_viable);
+  // Materiales con déficit y su cantidad sugerida (lo que falta + stock mínimo + 10 %).
+  const missingItems = preview ? buildMissingPurchaseItems(preview.items || preview.materiales) : [];
 
   return (
     <div
@@ -95,8 +110,10 @@ export function RecipePreviewModal({ order, isOpen, onClose, onConfirmStart, isS
             </div>
           </div>
           <button
+            type="button"
             onClick={onClose}
             disabled={isStarting}
+            aria-label="Cerrar"
             style={{ background: 'none', border: 'none', color: '#64748b', fontSize: '1.5rem', cursor: 'pointer', padding: '0.25rem' }}
           >
             ×
@@ -262,28 +279,23 @@ export function RecipePreviewModal({ order, isOpen, onClose, onConfirmStart, isS
           gap: '0.75rem',
           backgroundColor: '#0f172a',
         }}>
-          <button
-            type="button"
-            onClick={onClose}
-            disabled={isStarting}
-            style={{
-              padding: '0.6rem 1.25rem',
-              backgroundColor: 'transparent',
-              border: '1px solid #334155',
-              borderRadius: '8px',
-              color: '#94a3b8',
-              fontSize: '0.88rem',
-              cursor: 'pointer',
-            }}
-          >
-            Cancelar
-          </button>
+          {/* ¿Qué? Atajo del administrador cuando falta material (revisión, #209). */}
+          {onBuyMissing && missingItems.length > 0 && (
+            <button
+              type="button"
+              onClick={() => onBuyMissing(missingItems)}
+              disabled={isStarting}
+              style={{ ...actionButtonStyle('primary', { enabled: !isStarting }), padding: '0.6rem 1.25rem', fontSize: '0.88rem' }}
+            >
+              🛒 Comprar materiales faltantes
+            </button>
+          )}
 
           <button
             type="button"
             onClick={() => onConfirmStart(order)}
-            disabled={isStarting || loading || !(preview?.es_factible ?? preview?.es_viable)}
-            style={primaryButtonStyle(Boolean(preview?.es_factible ?? preview?.es_viable), isStarting)}
+            disabled={isStarting || loading || !isFeasibleNow}
+            style={{ ...actionButtonStyle('success', { enabled: isFeasibleNow, busy: isStarting }), padding: '0.6rem 1.25rem', fontSize: '0.88rem' }}
           >
             {isStarting ? (
               <>

@@ -29,7 +29,7 @@ test('registra un pedido por el formulario e inicia su producción', async ({ pa
   await expect(fila).toContainText(/pendiente/i);
 
   // Act 2: iniciar la producción desde la vista previa de la receta
-  await fila.getByRole('button', { name: /iniciar producción/i }).click();
+  await pedidos.iniciarProduccion(cliente);
   await expect(page.getByText(/producción factible/i)).toBeVisible();
   await pedidos.botonConfirmarInicio.click();
 
@@ -54,11 +54,18 @@ test('no deja iniciar la producción si falta material y muestra el déficit', a
   await pedidos.goto();
 
   // Act
-  await pedidos.fila(cliente).getByRole('button', { name: /iniciar producción/i }).click();
+  await pedidos.iniciarProduccion(cliente);
 
   // Assert: la persona ve el déficit y no puede confirmar
   await expect(page.getByText(/déficit de materiales detectado/i)).toBeVisible();
   await expect(pedidos.botonConfirmarInicio).toBeDisabled();
+
+  // Act 2 (revisión, #209): el administrador va a comprar lo que falta
+  await page.getByRole('button', { name: /comprar materiales faltantes/i }).click();
+
+  // Assert 2: se abre el formulario de compra con los materiales ya cargados (sin comprar nada)
+  await expect(page.getByText(/se cargaron \d+ material\(es\) faltante\(s\)/i)).toBeVisible();
+  await expect(page.getByLabel('Cantidad de la línea 1')).not.toHaveValue('');
 });
 
 test('un doble clic en "Registrar Pedido" crea un solo pedido', async ({ page, loginAs, api }) => {

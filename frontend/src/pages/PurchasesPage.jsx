@@ -16,6 +16,10 @@ import purchasesApi from '../api/purchasesApi';
 import PurchaseDetailModal from '../components/purchases/PurchaseDetailModal';
 import PurchaseModal from '../components/purchases/PurchaseModal';
 import { useAuth } from '../context/AuthContext';
+import ActionsMenu from '../components/common/ActionsMenu';
+import SortSelect from '../components/common/SortSelect';
+import { SORT_MODES, sortList, sortOptions } from '../utils/sortList';
+import { TEXT_LIMITS } from '../utils/fieldLimits';
 
 const formatCOP = (val) => {
   return new Intl.NumberFormat('es-CO', {
@@ -93,6 +97,8 @@ export function PurchasesPage() {
   const [codigoFilter, setCodigoFilter] = useState('');
   const [fechaDesde, setFechaDesde] = useState('');
   const [fechaHasta, setFechaHasta] = useState('');
+  // ¿Qué? Orden de la lista: por defecto las más recientes; "Proveedor A → Z" alfabético (#209).
+  const [sortMode, setSortMode] = useState(SORT_MODES.NEWEST);
 
   // Modales
   const [isCreateModalOpen, setIsCreateModalOpen] = useState(false);
@@ -111,7 +117,8 @@ export function PurchasesPage() {
   // Cargar proveedores para selector
   useEffect(() => {
     providersApi.getProviders({ limit: 100 })
-      .then((data) => setProviders(data?.items || []))
+      // Proveedores en orden alfabético para el filtro (revisión, #209).
+      .then((data) => setProviders(sortOptions(data?.items || [], (p) => p.nombre_empresa)))
       .catch(() => {});
   }, []);
 
@@ -147,13 +154,17 @@ export function PurchasesPage() {
 
   useEffect(() => {
     setPage(1);
-  }, [proveedorFilter, codigoFilter, fechaDesde, fechaHasta]);
+  }, [proveedorFilter, codigoFilter, fechaDesde, fechaHasta, sortMode]);
 
-  // Paginación (10 compras por página)
-  const totalPages = Math.max(1, Math.ceil(purchases.length / ITEMS_PER_PAGE));
+  // Orden y paginación (10 compras por página)
+  const orderedPurchases = sortList(purchases, sortMode, {
+    getText: (p) => p.proveedor_nombre,
+    getDate: (p) => p.created_at,
+  });
+  const totalPages = Math.max(1, Math.ceil(orderedPurchases.length / ITEMS_PER_PAGE));
   const safePage = Math.min(page, totalPages);
   const startIndex = (safePage - 1) * ITEMS_PER_PAGE;
-  const paginatedPurchases = purchases.slice(startIndex, startIndex + ITEMS_PER_PAGE);
+  const paginatedPurchases = orderedPurchases.slice(startIndex, startIndex + ITEMS_PER_PAGE);
 
   // Métricas para KPI cards
   const totalAmount = (purchases || []).reduce((acc, p) => acc + (parseFloat(p?.total) || 0), 0);
@@ -370,6 +381,8 @@ export function PurchasesPage() {
           <input
             type="text"
             placeholder="Ej: CMP-2026..."
+            aria-label="Filtrar por código de compra"
+            maxLength={TEXT_LIMITS.search}
             value={codigoFilter}
             onChange={(e) => setCodigoFilter(e.target.value)}
             style={{
@@ -392,6 +405,7 @@ export function PurchasesPage() {
             PROVEEDOR
           </label>
           <select
+            aria-label="Filtrar por proveedor"
             value={proveedorFilter}
             onChange={(e) => setProveedorFilter(e.target.value)}
             style={{
@@ -409,7 +423,8 @@ export function PurchasesPage() {
             <option value="">Todos los proveedores</option>
             {providers.map((prv) => (
               <option key={prv.id} value={prv.id}>
-                {prv.razon_social} ({prv.nit})
+                {/* El backend envía nombre_empresa: con razon_social cada opción decía "undefined" (#209). */}
+                {prv.nombre_empresa} ({prv.nit})
               </option>
             ))}
           </select>
@@ -422,6 +437,7 @@ export function PurchasesPage() {
           </label>
           <input
             type="date"
+            aria-label="Fecha desde"
             value={fechaDesde}
             onChange={(e) => setFechaDesde(e.target.value)}
             style={{
@@ -445,6 +461,7 @@ export function PurchasesPage() {
           </label>
           <input
             type="date"
+            aria-label="Fecha hasta"
             value={fechaHasta}
             onChange={(e) => setFechaHasta(e.target.value)}
             style={{
@@ -460,6 +477,8 @@ export function PurchasesPage() {
             }}
           />
         </div>
+
+        <SortSelect id="purchases-sort" value={sortMode} onChange={setSortMode} textLabel="Proveedor" />
 
         {/* Botón Limpiar */}
         {(codigoFilter || proveedorFilter || fechaDesde || fechaHasta) && (
@@ -595,36 +614,12 @@ export function PurchasesPage() {
                         👤 {p.registrado_por_nombre || `Usuario #${p.registrado_por}`}
                       </td>
 
-                      {/* Botón Ver Detalle */}
+                      {/* Acciones en el menú ⋮, igual que en las demás tablas (revisión, #209) */}
                       <td style={{ padding: '0.85rem 1.25rem', textAlign: 'right' }}>
-                        <button
-                          onClick={() => setSelectedPurchaseToView(p)}
-                          style={{
-                            padding: '0.4rem 0.75rem',
-                            backgroundColor: '#1e293b',
-                            border: '1px solid #334155',
-                            borderRadius: '6px',
-                            color: '#38bdf8',
-                            fontSize: '0.8rem',
-                            fontWeight: '600',
-                            cursor: 'pointer',
-                            display: 'inline-flex',
-                            alignItems: 'center',
-                            gap: '0.35rem',
-                            transition: 'all 0.15s ease',
-                          }}
-                          onMouseEnter={(e) => {
-                            e.currentTarget.style.backgroundColor = '#2563eb';
-                            e.currentTarget.style.color = '#ffffff';
-                          }}
-                          onMouseLeave={(e) => {
-                            e.currentTarget.style.backgroundColor = '#1e293b';
-                            e.currentTarget.style.color = '#38bdf8';
-                          }}
-                        >
-                          <span>🔍</span>
-                          <span>Detalle</span>
-                        </button>
+                        <ActionsMenu
+                          label={`Acciones de la compra ${p.codigo_compra}`}
+                          items={[{ label: 'Ver detalle', icon: '🔍', onClick: () => setSelectedPurchaseToView(p) }]}
+                        />
                       </td>
                     </tr>
                   );

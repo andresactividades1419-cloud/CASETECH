@@ -58,16 +58,21 @@ describe('AdjustmentsPage (ajustes con doble firma)', () => {
     expect(screen.getByText('Lona rota durante el traslado a planta')).toBeInTheDocument();
   });
 
-  it('el ADMINISTRADOR ve el botón para revisar una solicitud pendiente', async () => {
+  it('el ADMINISTRADOR puede abrir Revisar desde el menú de acciones de una solicitud pendiente', async () => {
     // Arrange
     adjustmentsApi.getAdjustments.mockResolvedValue({ items: [ajustePendiente], total: 1 });
 
     // Act
-    abrirPagina(usuarioAdmin);
+    const { user } = abrirPagina(usuarioAdmin);
     await screen.findByText('Lona Impermeable 600D');
+    await user.click(screen.getByRole('button', { name: /acciones de ajuste #7/i }));
 
     // Assert
-    expect(screen.getByRole('button', { name: /revisar/i })).toBeInTheDocument();
+    const revisarItem = screen.getByRole('menuitem', { name: /revisar/i });
+    expect(revisarItem).toBeInTheDocument();
+
+    await user.click(revisarItem);
+    expect(await screen.findByText(/revisión de ajuste #7/i)).toBeInTheDocument();
   });
 
   it('el OPERARIO no ve el botón de revisar (la doble firma es del administrador)', async () => {
@@ -78,8 +83,9 @@ describe('AdjustmentsPage (ajustes con doble firma)', () => {
     abrirPagina(usuarioOperario);
     await screen.findByText('Lona Impermeable 600D');
 
-    // Assert: queryBy porque esperamos que NO exista
-    expect(screen.queryByRole('button', { name: /revisar/i })).not.toBeInTheDocument();
+    // Assert: queryBy porque esperamos que NO exista ni el menú ni la acción Revisar
+    expect(screen.queryByRole('button', { name: /acciones de ajuste #7/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole('menuitem', { name: /revisar/i })).not.toBeInTheDocument();
   });
 
   it('muestra un mensaje cuando no hay solicitudes', async () => {
@@ -106,5 +112,23 @@ describe('AdjustmentsPage (ajustes con doble firma)', () => {
 
     // Assert
     expect(await screen.findByText('Servicio de inventario no disponible.')).toBeInTheDocument();
+  });
+
+  it('permite ordenar la lista por material A → Z y limita el buscador a 100 caracteres', async () => {
+    // Arrange
+    const ajusteB = { ...ajustePendiente, id: 8, material_nombre: 'Zapatilla', created_at: '2026-11-22T10:00:00' };
+    const ajusteA = { ...ajustePendiente, id: 9, material_nombre: 'Arena', created_at: '2026-11-21T10:00:00' };
+    adjustmentsApi.getAdjustments.mockResolvedValue({ items: [ajusteA, ajusteB], total: 2 });
+
+    const { user } = abrirPagina(usuarioAdmin);
+    await screen.findByText('Arena');
+
+    // Assert buscador máx 100
+    expect(screen.getByPlaceholderText(/buscar por material/i)).toHaveAttribute('maxlength', '100');
+
+    // Act: ordenar A -> Z
+    await user.selectOptions(screen.getByLabelText(/ordenar/i), 'az');
+    const textos = screen.getAllByText(/Arena|Zapatilla/).map((el) => el.textContent);
+    expect(textos).toEqual(['Arena', 'Zapatilla']);
   });
 });

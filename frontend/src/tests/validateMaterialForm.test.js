@@ -26,6 +26,7 @@ describe('validateMaterialForm', () => {
     ['   ', 'El nombre del insumo es obligatorio.'], // solo espacios
     ['Ab', 'Debe tener al menos 3 caracteres.'], // 2 caracteres: justo debajo del límite
     ['Abc', undefined], // 3 caracteres: el límite exacto es válido
+    ['a'.repeat(256), 'Máximo 255 caracteres.'],
   ])('nombre = "%s" → %s', (nombre, mensaje) => {
     // Act
     const errores = validateMaterialForm({ ...insumoValido, nombre });
@@ -46,6 +47,7 @@ describe('validateMaterialForm', () => {
     ['', true], // vacío
     ['-1', true], // límite: justo debajo de 0
     ['0', false], // límite: 0 es válido
+    ['1000000000', true], // supera NUMERIC(12,3)
   ])('stock_minimo = "%s" → ¿error? %s', (stock_minimo, hayError) => {
     // Act
     const errores = validateMaterialForm({ ...insumoValido, stock_minimo });
@@ -59,6 +61,7 @@ describe('validateMaterialForm', () => {
     ['abc', true], // no es un número
     ['-1', true], // límite: justo debajo de 0
     ['0', false], // límite: 0 es válido (bodega vacía)
+    ['1000000000', true], // supera NUMERIC(12,3)
   ])('stock_actual = "%s" → ¿error? %s', (stock_actual, hayError) => {
     // Act
     const errores = validateMaterialForm({ ...insumoValido, stock_actual });

@@ -1,4 +1,4 @@
-import { screen } from '@testing-library/react';
+import { screen, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import DashboardPage from '../pages/DashboardPage';
 import dashboardApi from '../api/dashboardApi';
@@ -130,5 +130,60 @@ describe('DashboardPage (panel general)', () => {
     expect(dashboardApi.getStockMovements).toHaveBeenLastCalledWith(
       expect.objectContaining({ page: 2, limit: 10 }),
     );
+  });
+
+  // ── Revisión del proyecto (#210) ─────────────────────────────────────────────
+  it('el filtro de movimientos muestra "Todos" primero y el resto en orden alfabético', async () => {
+    abrirDashboard(usuarioAdmin);
+    await screen.findByText('Malla electrosoldada');
+
+    const opciones = within(screen.getByRole('combobox', { name: /tipo de movimiento/i }))
+      .getAllByRole('option')
+      .map((o) => o.textContent);
+    expect(opciones).toEqual([
+      'Todos los movimientos', 'Ajustes de Inventario', 'Consumo de Producción', 'Devoluciones', 'Ingreso Compra',
+    ]);
+  });
+
+  it('muestra la producción por tipo de casetón en orden alfabético', async () => {
+    dashboardApi.getDashboardMetrics.mockResolvedValue({
+      ...metricas,
+      produccion_por_tipo: [
+        { tipo_caseton: 'Lona', total_unidades: 10, total_pedidos: 1 },
+        { tipo_caseton: 'Guadua', total_unidades: 30, total_pedidos: 2 },
+      ],
+    });
+    abrirDashboard(usuarioAdmin);
+
+    await screen.findByText('Lona');
+    const tipos = screen.getAllByText(/^(Lona|Guadua)$/).map((el) => el.textContent);
+    expect(tipos).toEqual(['Guadua', 'Lona']);
+  });
+
+  it('en la bitácora: entidades A → Z, exportar en azul y "Ver JSON" en el menú ⋮', async () => {
+    // Arrange
+    dashboardApi.getAuditLogs.mockResolvedValue({
+      items: [{
+        id: 5, created_at: '2026-11-20T10:00:00', accion: 'CREAR', entidad: 'pedidos', entidad_id: 9,
+        usuario_nombre: 'Admin Prueba', ip_address: '127.0.0.1', detalles_json: { cliente: 'Obra Norte' },
+      }],
+      total: 1,
+    });
+    const { user } = abrirDashboard(usuarioAdmin);
+    await user.click(await screen.findByRole('button', { name: /bitácora de auditoría/i }));
+
+    // Assert: filtro ordenado y mismo color que el botón de exportar del Kardex
+    const entidades = within(screen.getByRole('combobox', { name: /entidad/i }))
+      .getAllByRole('option')
+      .map((o) => o.textContent);
+    expect(entidades).toEqual(['Todas las entidades', 'Ajustes Inventario', 'Compras', 'Pedidos', 'Proveedores']);
+    expect(screen.getByRole('button', { name: /exportar bitácora csv/i })).toHaveStyle({ backgroundColor: '#2563eb' });
+
+    // Act: ver el JSON desde el menú del registro
+    await user.click(await screen.findByRole('button', { name: 'Acciones del registro #5' }));
+    await user.click(screen.getByRole('menuitem', { name: /ver json/i }));
+
+    // Assert
+    expect(screen.getByText(/"cliente": "Obra Norte"/)).toBeInTheDocument();
   });
 });

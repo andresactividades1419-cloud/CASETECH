@@ -7,6 +7,8 @@
  * - Lista dinámica de materias primas con cálculo reactivo de subtotales y gran total en COP.
  * - Validación por cada línea de material.
  * - Ingreso automático de stock y movimiento de kardex al confirmar.
+ * - Revisión del proyecto (#209): puede abrirse con materiales ya cargados (initialItems,
+ *   desde "Comprar materiales faltantes" de Pedidos), listas A → Z y límites del backend.
  */
 
 import React, { useEffect, useRef, useState } from 'react';
@@ -15,6 +17,14 @@ import providersApi from '../../api/providersApi';
 import purchasesApi from '../../api/purchasesApi';
 import { primaryButtonStyle } from '../../styles/buttons';
 import { getLocalToday } from '../../utils/dateUtils';
+import CharCounter from '../common/CharCounter';
+import { NUMBER_LIMITS, TEXT_LIMITS } from '../../utils/fieldLimits';
+import { sortOptions } from '../../utils/sortList';
+
+// ¿Qué? Cuántos decimales acepta el backend: cantidad NUMERIC(12,3), precio NUMERIC(12,2).
+const decimalsOf = (value) => (String(value).includes('.') ? String(value).split('.')[1].length : 0);
+const OBS_MAX = TEXT_LIMITS.purchase.observaciones;
+const EMPTY_ITEM = () => ({ material_id: '', cantidad: '', precio_unitario: '' });
 
 const formatCOP = (val) => {
   return new Intl.NumberFormat('es-CO', {
@@ -48,7 +58,11 @@ const LABEL_STYLE = {
   letterSpacing: '0.04em',
 };
 
-export function PurchaseModal({ isOpen, onClose, onSuccess }) {
+/**
+ * @param {Array} [initialItems] - Líneas ya cargadas: [{ material_id, cantidad, material_nombre,
+ *        unidad_medida }]. El precio queda vacío para que la persona lo escriba.
+ */
+export function PurchaseModal({ isOpen, onClose, onSuccess, initialItems = null }) {
   const [providers, setProviders] = useState([]);
   const [materials, setMaterials] = useState([]);
   const [loadingData, setLoadingData] = useState(false);
@@ -57,9 +71,7 @@ export function PurchaseModal({ isOpen, onClose, onSuccess }) {
   const [fechaCompra, setFechaCompra] = useState(() => getLocalToday());
   const [observaciones, setObservaciones] = useState('');
 
-  const [items, setItems] = useState([
-    { material_id: '', cantidad: '', precio_unitario: '' },
-  ]);
+  const [items, setItems] = useState([EMPTY_ITEM()]);
 
   const [errors, setErrors] = useState({});
   const [submitting, setSubmitting] = useState(false);
@@ -77,7 +89,10 @@ export function PurchaseModal({ isOpen, onClose, onSuccess }) {
     setProveedorId('');
     setFechaCompra(getLocalToday());
     setObservaciones('');
-    setItems([{ material_id: '', cantidad: '', precio_unitario: '' }]);
+    // ¿Qué? Si llegan líneas sugeridas, el formulario empieza con ellas (precio vacío).
+    setItems(initialItems?.length
+      ? initialItems.map((it) => ({ material_id: String(it.material_id), cantidad: String(it.cantidad), precio_unitario: '' }))
+      : [EMPTY_ITEM()]);
 
     Promise.all([
       providersApi.getProviders({ limit: 100, include_inactive: false }),
@@ -86,14 +101,19 @@ export function PurchaseModal({ isOpen, onClose, onSuccess }) {
       .then(([provData, matData]) => {
         const activeProviders = (provData.items || []).filter((p) => p.activo !== false);
         const activeMaterials = (matData.items || []).filter((m) => m.activo !== false);
-        setProviders(activeProviders);
-        setMaterials(activeMaterials);
+        // Un material sugerido que no vino entre los primeros 100 se agrega igual a la lista,
+        // para que su línea no quede en blanco.
+        const missing = (initialItems || [])
+          .filter((it) => !activeMaterials.some((m) => String(m.id) === String(it.material_id)))
+          .map((it) => ({ id: it.material_id, nombre: it.material_nombre, unidad_medida: it.unidad_medida }));
+        setProviders(sortOptions(activeProviders, (p) => p.nombre_empresa));
+        setMaterials(sortOptions([...activeMaterials, ...missing], (m) => m.nombre));
       })
       .catch((err) => {
         setApiError('Error al cargar catálogos de proveedores o materiales.');
       })
       .finally(() => setLoadingData(false));
-  }, [isOpen]);
+  }, [isOpen, initialItems]);
 
   useEffect(() => {
     if (isOpen) {
@@ -116,7 +136,7 @@ export function PurchaseModal({ isOpen, onClose, onSuccess }) {
   };
 
   const addItemRow = () => {
-    setItems([...items, { material_id: '', cantidad: '', precio_unitario: '' }]);
+    setItems([...items, EMPTY_ITEM()]);
   };
 
   const removeItemRow = (index) => {
@@ -155,10 +175,15 @@ export function PurchaseModal({ isOpen, onClose, onSuccess }) {
       const c = parseFloat(it.cantidad);
       if (!it.cantidad || isNaN(c) || c <= 0) {
         newErrors[`item_${idx}_cantidad`] = 'Cantidad > 0.';
+      } else if (c > NUMBER_LIMITS.stock || decimalsOf(it.cantidad) > 3) {
+        // Lo que no cabe en NUMERIC(12,3) el backend lo rechaza con 422 (revisión, #209).
+        newErrors[`item_${idx}_cantidad`] = 'Máx. 999999999.999 y 3 decimales.';
       }
       const p = parseFloat(it.precio_unitario);
       if (it.precio_unitario === '' || isNaN(p) || p < 0) {
         newErrors[`item_${idx}_precio_unitario`] = 'Precio >= 0.';
+      } else if (p > NUMBER_LIMITS.price || decimalsOf(it.precio_unitario) > 2) {
+        newErrors[`item_${idx}_precio_unitario`] = 'Máx. 2 decimales.';
       }
     });
 
@@ -368,12 +393,32 @@ export function PurchaseModal({ isOpen, onClose, onSuccess }) {
               <input
                 id="pm-obs"
                 type="text"
+                maxLength={OBS_MAX}
                 placeholder="Ej. Factura Electrónica FE-8921 - Entrega directa en bodega central"
                 value={observaciones}
                 onChange={(e) => setObservaciones(e.target.value)}
                 style={INPUT_STYLE}
               />
+              <div style={{ textAlign: 'right' }}>
+                <CharCounter id="pm-obs-contador" value={observaciones} max={OBS_MAX} />
+              </div>
             </div>
+
+            {/* Aviso cuando el formulario llegó con los materiales faltantes de un pedido */}
+            {initialItems?.length > 0 && (
+              <div role="status" style={{
+                padding: '0.75rem 1rem',
+                backgroundColor: 'rgba(37, 99, 235, 0.12)',
+                border: '1px solid rgba(37, 99, 235, 0.35)',
+                borderRadius: '8px',
+                color: '#93c5fd',
+                fontSize: '0.82rem',
+              }}>
+                🛒 Se cargaron {initialItems.length} material(es) faltante(s) con una cantidad sugerida:
+                lo que falta para el pedido + el stock mínimo + 10 %. Puede cambiar la cantidad y
+                debe escribir el proveedor y el precio.
+              </div>
+            )}
 
             {/* Tabla Dinámica de Ítems */}
             <div style={{ marginTop: '0.5rem' }}>
@@ -463,6 +508,7 @@ export function PurchaseModal({ isOpen, onClose, onSuccess }) {
                                 type="number"
                                 step="0.001"
                                 min="0.001"
+                                max={NUMBER_LIMITS.stock}
                                 placeholder="0.00"
                                 value={it.cantidad}
                                 onChange={(e) => handleItemChange(idx, 'cantidad', e.target.value)}
@@ -484,6 +530,7 @@ export function PurchaseModal({ isOpen, onClose, onSuccess }) {
                               type="number"
                               step="0.01"
                               min="0"
+                              max={NUMBER_LIMITS.price}
                               placeholder="$ 0.00"
                               value={it.precio_unitario}
                               onChange={(e) => handleItemChange(idx, 'precio_unitario', e.target.value)}

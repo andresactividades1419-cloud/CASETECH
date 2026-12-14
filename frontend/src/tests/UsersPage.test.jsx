@@ -64,9 +64,16 @@ function abrirPagina() {
   });
 }
 
-// Botones de la fila de un usuario (se ubica la fila por su correo).
+// Celdas de la fila de un usuario (se ubica la fila por su correo).
 function filaDe(email) {
   return within(screen.getByText(email).parentElement);
+}
+
+// ¿Qué? Abre el menú ⋮ de un usuario y elige una acción (revisión, #210).
+// El menú se dibuja fuera de la fila (portal): la opción se busca en toda la pantalla.
+async function elegirAccion(user, nombre, accion) {
+  await user.click(screen.getByRole('button', { name: `Acciones de ${nombre}` }));
+  await user.click(screen.getByRole('menuitem', { name: accion }));
 }
 
 // Valor de una tarjeta de contadores (se ubica por su título). selector 'div':
@@ -200,7 +207,7 @@ describe('UsersPage (gestión de cuentas)', () => {
     await screen.findByText('Carlos Gómez');
 
     // Act: cambia el rol a ADMINISTRADOR y guarda
-    await user.click(filaDe('carlos@casetech.com').getByRole('button', { name: /editar/i }));
+    await elegirAccion(user, 'Carlos Gómez', /editar/i);
     await user.selectOptions(screen.getByLabelText(/rol del usuario/i), '1');
     await user.click(screen.getByRole('button', { name: /guardar cambios/i }));
 
@@ -221,7 +228,7 @@ describe('UsersPage (gestión de cuentas)', () => {
     await screen.findByText('Carlos Gómez');
 
     // Act
-    await user.click(filaDe('carlos@casetech.com').getByRole('button', { name: /editar/i }));
+    await elegirAccion(user, 'Carlos Gómez', /editar/i);
     await user.type(screen.getByLabelText(/nueva contraseña/i), 'Nueva1234');
     await user.click(screen.getByRole('button', { name: /guardar cambios/i }));
 
@@ -239,7 +246,7 @@ describe('UsersPage (gestión de cuentas)', () => {
     await screen.findByText('Carlos Gómez');
 
     // Act
-    await user.click(filaDe('carlos@casetech.com').getByRole('button', { name: /desactivar/i }));
+    await elegirAccion(user, 'Carlos Gómez', /desactivar/i);
 
     // Assert
     expect(usersApi.toggleUserStatus).toHaveBeenCalledWith(7);
@@ -257,7 +264,7 @@ describe('UsersPage (gestión de cuentas)', () => {
     await screen.findByText('Carlos Gómez');
 
     // Act: el usuario 1 es el mismo que tiene la sesión (usuarioAdmin)
-    await user.click(filaDe('admin@casetech.com').getByRole('button', { name: /desactivar/i }));
+    await elegirAccion(user, 'Admin Prueba', /desactivar/i);
 
     // Assert: avisa y NO llama al backend
     expect(alerta).toHaveBeenCalledWith(
@@ -276,10 +283,48 @@ describe('UsersPage (gestión de cuentas)', () => {
     await screen.findByText('Diana Torres');
 
     // Act: activar a Diana (está inactiva)
-    await user.click(filaDe('diana@casetech.com').getByRole('button', { name: /activar/i }));
+    await elegirAccion(user, 'Diana Torres', /reactivar/i);
 
     // Assert
     expect(usersApi.toggleUserStatus).toHaveBeenCalledWith(8);
     await vi.waitFor(() => expect(alerta).toHaveBeenCalledWith('Usuario no encontrado.'));
+  });
+
+  // ── Revisión del proyecto (#210) ─────────────────────────────────────────────
+  it('el menú ⋮ ofrece Editar y Desactivar (rojo) a un usuario activo', async () => {
+    const { user } = abrirPagina();
+    await screen.findByText('Carlos Gómez');
+
+    await user.click(screen.getByRole('button', { name: 'Acciones de Carlos Gómez' }));
+
+    expect(screen.getAllByRole('menuitem').map((o) => o.textContent)).toEqual(['✏️Editar', '🔒Desactivar']);
+  });
+
+  it('a un usuario inactivo le ofrece Reactivar en lugar de Desactivar', async () => {
+    const { user } = abrirPagina();
+    await screen.findByText('Diana Torres');
+
+    await user.click(screen.getByRole('button', { name: 'Acciones de Diana Torres' }));
+
+    expect(screen.getByRole('menuitem', { name: /reactivar/i })).toBeInTheDocument();
+    expect(screen.queryByRole('menuitem', { name: /desactivar/i })).not.toBeInTheDocument();
+  });
+
+  it('lista A → Z por nombre y permite ver los más recientes primero', async () => {
+    const { user } = abrirPagina();
+    await screen.findByText('Carlos Gómez');
+    const nombres = () => screen.getAllByText(/^(Admin Prueba|Carlos Gómez|Diana Torres)$/).map((el) => el.textContent);
+    expect(nombres()).toEqual(['Admin Prueba', 'Carlos Gómez', 'Diana Torres']);
+
+    await user.selectOptions(screen.getByLabelText('Ordenar'), 'newest');
+
+    expect(nombres()).toEqual(['Diana Torres', 'Carlos Gómez', 'Admin Prueba']);
+  });
+
+  it('el buscador no deja escribir más de 100 caracteres', async () => {
+    abrirPagina();
+    await screen.findByText('Carlos Gómez');
+
+    expect(screen.getByRole('textbox', { name: /buscar usuario/i })).toHaveAttribute('maxLength', '100');
   });
 });

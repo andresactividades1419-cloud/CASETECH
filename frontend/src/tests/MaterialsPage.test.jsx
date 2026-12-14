@@ -2,7 +2,7 @@ import { screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import MaterialsPage from '../pages/MaterialsPage';
 import materialsApi from '../api/materialsApi';
-import { renderWithProviders, usuarioAdmin } from './renderWithProviders';
+import { renderWithProviders, usuarioAdmin, usuarioOperario } from './renderWithProviders';
 
 // Reemplaza las llamadas al backend de la página de Inventario.
 vi.mock('../api/materialsApi', () => ({
@@ -93,6 +93,54 @@ describe('MaterialsPage (control de inventario)', () => {
     expect(screen.getByText('Material 15')).toBeInTheDocument();
     expect(screen.queryByText('Material 1')).not.toBeInTheDocument();
     expect(screen.getByText(/mostrando 11–15 de 15 materiales/i)).toBeInTheDocument();
+  });
+
+  it('ordena alfabéticamente A → Z por defecto, permite cambiar el orden y limita el buscador a 100', async () => {
+    // Arrange
+    const items = [
+      { ...cemento, id: 1, nombre: 'Zinc', created_at: '2026-11-22T10:00:00' },
+      { ...cemento, id: 2, nombre: 'Arena', created_at: '2026-11-20T10:00:00' },
+    ];
+    materialsApi.getMaterials.mockResolvedValue({ items, total: 2 });
+
+    const { user } = abrirPagina();
+    await screen.findByText('Arena');
+
+    // Assert orden por defecto A -> Z y maxLength 100
+    expect(screen.getByPlaceholderText(/buscar material/i)).toHaveAttribute('maxlength', '100');
+    const nombresAZ = screen.getAllByText(/Arena|Zinc/).map((el) => el.textContent);
+    expect(nombresAZ).toEqual(['Arena', 'Zinc']);
+
+    // Act: cambiar a Z -> A
+    await user.selectOptions(screen.getByLabelText(/ordenar/i), 'za');
+    const nombresZA = screen.getAllByText(/Arena|Zinc/).map((el) => el.textContent);
+    expect(nombresZA).toEqual(['Zinc', 'Arena']);
+  });
+
+  it('muestra Editar, Ajustar stock y Desactivar en el menú ⋮ para admin y solo Ajustar stock para operario', async () => {
+    // Arrange
+    materialsApi.getMaterials.mockResolvedValue({ items: [cemento], total: 1 });
+    const { user, unmount } = abrirPagina();
+    await screen.findByText('Cemento gris');
+
+    // Act: abrir menú como admin
+    await user.click(screen.getByRole('button', { name: /acciones de cemento gris/i }));
+    expect(screen.getByRole('menuitem', { name: /editar/i })).toBeInTheDocument();
+    expect(screen.getByRole('menuitem', { name: /ajustar stock/i })).toBeInTheDocument();
+    expect(screen.getByRole('menuitem', { name: /desactivar/i })).toBeInTheDocument();
+
+    // Act: abrir como operario
+    unmount();
+    const resOp = renderWithProviders(<MaterialsPage />, {
+      route: '/materials',
+      auth: { user: usuarioOperario, isAuthenticated: true, isAdmin: false },
+    });
+    await screen.findByText('Cemento gris');
+    await resOp.user.click(screen.getByRole('button', { name: /acciones de cemento gris/i }));
+
+    expect(screen.getByRole('menuitem', { name: /ajustar stock/i })).toBeInTheDocument();
+    expect(screen.queryByRole('menuitem', { name: /editar/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole('menuitem', { name: /desactivar/i })).not.toBeInTheDocument();
   });
 });
 

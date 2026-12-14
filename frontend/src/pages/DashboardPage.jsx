@@ -12,6 +12,33 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import dashboardApi from '../api/dashboardApi';
 import { useAuth } from '../context/AuthContext';
+import ActionsMenu from '../components/common/ActionsMenu';
+import { actionButtonStyle } from '../styles/buttons';
+import { sortOptions } from '../utils/sortList';
+
+// ¿Qué? Opciones de los filtros del Kardex y de la Bitácora en orden alfabético; "Todos" va
+//       siempre primero (revisión, #210).
+const MOVEMENT_TYPES = sortOptions([
+  { value: 'INGRESO_COMPRA', label: 'Ingreso Compra' },
+  { value: 'CONSUMO_PRODUCCION', label: 'Consumo de Producción' },
+  { value: 'AJUSTE_APROBADO', label: 'Ajustes de Inventario' },
+  { value: 'DEVOLUCION_CANCELACION', label: 'Devoluciones' },
+], (o) => o.label);
+const AUDIT_ENTITIES = sortOptions([
+  { value: 'pedidos', label: 'Pedidos' },
+  { value: 'compras', label: 'Compras' },
+  { value: 'ajustes_inventario', label: 'Ajustes Inventario' },
+  { value: 'proveedores', label: 'Proveedores' },
+], (o) => o.label);
+
+// Los dos botones de exportar hacen lo mismo (descargar CSV): mismo color azul.
+const EXPORT_BUTTON_STYLE = (busy) => ({
+  ...actionButtonStyle('primary', { busy }),
+  padding: '0.4rem 0.85rem',
+  fontSize: '0.8rem',
+  fontWeight: '600',
+  borderRadius: '6px',
+});
 
 const formatCOP = (val) => {
   return new Intl.NumberFormat('es-CO', {
@@ -592,7 +619,7 @@ export function DashboardPage() {
         </div>
 
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: '1rem' }}>
-          {produccion.map((item, idx) => {
+          {sortOptions(produccion, (p) => p.tipo_caseton).map((item, idx) => {
             const percentage = totalUnidadesProd > 0 ? Math.round((parseFloat(item.total_unidades) / totalUnidadesProd) * 100) : 0;
 
             return (
@@ -712,6 +739,7 @@ export function DashboardPage() {
           {activeTab === 'kardex' ? (
             <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', flexWrap: 'wrap' }}>
               <select
+                aria-label="Filtrar por tipo de movimiento"
                 value={movementTypeFilter}
                 onChange={(e) => { setMovementTypeFilter(e.target.value); setMovementsPage(1); }}
                 style={{
@@ -725,10 +753,9 @@ export function DashboardPage() {
                 }}
               >
                 <option value="TODOS">Todos los movimientos</option>
-                <option value="INGRESO_COMPRA">Ingreso Compra</option>
-                <option value="CONSUMO_PRODUCCION">Consumo de Producción</option>
-                <option value="AJUSTE_APROBADO">Ajustes de Inventario</option>
-                <option value="DEVOLUCION_CANCELACION">Devoluciones</option>
+                {MOVEMENT_TYPES.map((o) => (
+                  <option key={o.value} value={o.value}>{o.label}</option>
+                ))}
               </select>
 
               {isAdmin && (
@@ -736,22 +763,7 @@ export function DashboardPage() {
                   id="btn-export-kardex-csv"
                   onClick={handleExportKardexCsv}
                   disabled={exportingKardexCsv}
-                  style={{
-                    display: 'inline-flex',
-                    alignItems: 'center',
-                    gap: '0.35rem',
-                    padding: '0.4rem 0.85rem',
-                    backgroundColor: '#2563eb',
-                    color: '#ffffff',
-                    border: 'none',
-                    borderRadius: '6px',
-                    fontSize: '0.8rem',
-                    fontWeight: '600',
-                    cursor: exportingKardexCsv ? 'wait' : 'pointer',
-                    transition: 'background-color 0.15s ease',
-                  }}
-                  onMouseEnter={(e) => { if (!exportingKardexCsv) e.currentTarget.style.backgroundColor = '#1d4ed8'; }}
-                  onMouseLeave={(e) => { if (!exportingKardexCsv) e.currentTarget.style.backgroundColor = '#2563eb'; }}
+                  style={EXPORT_BUTTON_STYLE(exportingKardexCsv)}
                 >
                   <span>📥</span>
                   <span>{exportingKardexCsv ? 'Descargando...' : 'Exportar Kardex CSV'}</span>
@@ -761,6 +773,7 @@ export function DashboardPage() {
           ) : (
             <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', flexWrap: 'wrap' }}>
               <select
+                aria-label="Filtrar por entidad"
                 value={entityFilter}
                 onChange={(e) => { setEntityFilter(e.target.value); setAuditPage(1); }}
                 style={{
@@ -774,32 +787,16 @@ export function DashboardPage() {
                 }}
               >
                 <option value="TODAS">Todas las entidades</option>
-                <option value="pedidos">Pedidos</option>
-                <option value="compras">Compras</option>
-                <option value="ajustes_inventario">Ajustes Inventario</option>
-                <option value="proveedores">Proveedores</option>
+                {AUDIT_ENTITIES.map((o) => (
+                  <option key={o.value} value={o.value}>{o.label}</option>
+                ))}
               </select>
 
               <button
                 id="btn-export-audit-csv"
                 onClick={handleExportAuditCsv}
                 disabled={exportingAuditCsv}
-                style={{
-                  display: 'inline-flex',
-                  alignItems: 'center',
-                  gap: '0.35rem',
-                  padding: '0.4rem 0.85rem',
-                  backgroundColor: '#7c3aed',
-                  color: '#ffffff',
-                  border: 'none',
-                  borderRadius: '6px',
-                  fontSize: '0.8rem',
-                  fontWeight: '600',
-                  cursor: exportingAuditCsv ? 'wait' : 'pointer',
-                  transition: 'background-color 0.15s ease',
-                }}
-                onMouseEnter={(e) => { if (!exportingAuditCsv) e.currentTarget.style.backgroundColor = '#6d28d9'; }}
-                onMouseLeave={(e) => { if (!exportingAuditCsv) e.currentTarget.style.backgroundColor = '#7c3aed'; }}
+                style={EXPORT_BUTTON_STYLE(exportingAuditCsv)}
               >
                 <span>📥</span>
                 <span>{exportingAuditCsv ? 'Descargando...' : 'Exportar Bitácora CSV'}</span>
@@ -950,21 +947,11 @@ export function DashboardPage() {
                           {log.ip_address || 'localhost'}
                         </td>
                         <td style={{ padding: '0.75rem 1rem', textAlign: 'right' }}>
-                          <button
-                            onClick={() => setSelectedJsonPayload(log.detalles_json)}
-                            style={{
-                              padding: '0.35rem 0.65rem',
-                              backgroundColor: '#1e293b',
-                              border: '1px solid #334155',
-                              borderRadius: '6px',
-                              color: '#38bdf8',
-                              fontSize: '0.75rem',
-                              fontWeight: '600',
-                              cursor: 'pointer',
-                            }}
-                          >
-                            Ver JSON
-                          </button>
+                          {/* Menú ⋮ como en las demás tablas (revisión, #210) */}
+                          <ActionsMenu
+                            label={`Acciones del registro #${log.id}`}
+                            items={[{ label: 'Ver JSON', icon: '🔍', onClick: () => setSelectedJsonPayload(log.detalles_json) }]}
+                          />
                         </td>
                       </tr>
                     ))}

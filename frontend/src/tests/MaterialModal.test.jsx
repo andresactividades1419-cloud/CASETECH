@@ -313,4 +313,15 @@ describe('MaterialModal (crear y editar insumos)', () => {
     // Assert
     expect(onClose).not.toHaveBeenCalled();
   });
+
+  it('muestra las unidades ordenadas alfabéticamente y aplica maxLength 255 al nombre', () => {
+    // Arrange & Act
+    render(<MaterialModal isOpen onClose={vi.fn()} onSuccess={vi.fn()} />);
+
+    // Assert
+    expect(screen.getByPlaceholderText(/icopor eps/i)).toHaveAttribute('maxlength', '255');
+    const options = screen.getAllByRole('option').map((o) => o.textContent);
+    expect(options[0]).toMatch(/^Kilogramos/i);
+    expect(options[options.length - 1]).toMatch(/^Unidades/i);
+  });
 });
