@@ -5,6 +5,9 @@
 import React, { useState, useEffect } from 'react';
 import recipesApi from '../../api/recipesApi';
 import { primaryButtonStyle } from '../../styles/buttons';
+import { NUMBER_LIMITS } from '../../utils/fieldLimits';
+import { isValidRecipeQuantity } from '../../utils/recipeQuantity';
+import { sortOptions } from '../../utils/sortList';
 
 export function RecipeModal({ isOpen, onClose, onSuccess, tipoCasetonId, tipoCasetonNombre, materials, recipeToEdit = null }) {
   const isEdit = Boolean(recipeToEdit);
@@ -33,16 +36,16 @@ export function RecipeModal({ isOpen, onClose, onSuccess, tipoCasetonId, tipoCas
 
   if (!isOpen) return null;
 
-  const selectedMaterial = materials.find((m) => String(m.id) === String(formData.material_id));
+  const sortedMaterials = sortOptions(materials, (m) => m.nombre);
+  const selectedMaterial = sortedMaterials.find((m) => String(m.id) === String(formData.material_id));
 
   const getValidationErrors = () => {
     const newErrors = {};
     if (!isEdit && !formData.material_id) {
       newErrors.material_id = 'Seleccione un material.';
     }
-    const cantidad = Number(formData.cantidad_por_unidad);
-    if (!formData.cantidad_por_unidad || isNaN(cantidad) || cantidad <= 0) {
-      newErrors.cantidad_por_unidad = 'La cantidad debe ser un número mayor que cero.';
+    if (!isValidRecipeQuantity(formData.cantidad_por_unidad)) {
+      newErrors.cantidad_por_unidad = 'La cantidad debe ser mayor que 0, hasta 999 999,9999 y máximo 4 decimales.';
     }
     return newErrors;
   };
@@ -168,7 +171,7 @@ export function RecipeModal({ isOpen, onClose, onSuccess, tipoCasetonId, tipoCas
                 }}
               >
                 <option value="">— Seleccionar material —</option>
-                {materials.map((m) => (
+                {sortedMaterials.map((m) => (
                   <option key={m.id} value={m.id}>{m.nombre} ({m.unidad_medida})</option>
                 ))}
               </select>
@@ -185,6 +188,7 @@ export function RecipeModal({ isOpen, onClose, onSuccess, tipoCasetonId, tipoCas
                 type="number"
                 step="0.0001"
                 min="0.0001"
+                max={NUMBER_LIMITS.recipeQuantity}
                 name="cantidad_por_unidad"
                 value={formData.cantidad_por_unidad}
                 onChange={handleChange}

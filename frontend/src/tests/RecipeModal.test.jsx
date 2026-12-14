@@ -86,6 +86,8 @@ describe('RecipeModal (material de una receta BOM)', () => {
     ['sin material', null, '2.5'],
     ['con cantidad 0', '1', '0'],
     ['con cantidad negativa', '1', '-1'],
+    ['con cantidad mayor al límite', '1', '1000000'],
+    ['con más de 4 decimales', '1', '2.12345'],
   ])('no deja agregar %s', async (_caso, material, cantidad) => {
     // Arrange
     const { user } = abrirModal();
@@ -96,6 +98,17 @@ describe('RecipeModal (material de una receta BOM)', () => {
 
     // Assert
     expect(screen.getByRole('button', { name: /agregar a receta/i })).toBeDisabled();
+  });
+
+  it('ordena los materiales alfabéticamente en el selector', () => {
+    abrirModal({
+      materials: [
+        { id: 10, nombre: 'Zamak', unidad_medida: 'kg' },
+        { id: 11, nombre: 'Acero', unidad_medida: 'kg' },
+      ],
+    });
+    const opciones = screen.getAllByRole('option').map((o) => o.textContent);
+    expect(opciones).toEqual(['— Seleccionar material —', 'Acero (kg)', 'Zamak (kg)']);
   });
 
   it('al editar, muestra el material fijo y guarda solo la cantidad nueva', async () => {

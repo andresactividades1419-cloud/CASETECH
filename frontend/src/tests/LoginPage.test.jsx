@@ -94,4 +94,48 @@ describe('LoginPage', () => {
     expect(screen.getByRole('heading', { name: /panel de inicio/i })).toBeInTheDocument();
     expect(screen.queryByLabelText(/correo electrónico/i)).not.toBeInTheDocument();
   });
+
+  it('muestra el casetón de icopor como decoración oculta para lectores de pantalla', () => {
+    abrirLogin();
+    const caseton = screen.getByTestId('icopor-caseton');
+    expect(caseton).toHaveAttribute('aria-hidden', 'true');
+  });
+
+  it('respeta los límites máximos del backend en correo (254) y contraseña (128)', () => {
+    abrirLogin();
+    expect(screen.getByLabelText(/correo electrónico/i)).toHaveAttribute('maxLength', '254');
+    expect(screen.getByLabelText(/^contraseña$/i)).toHaveAttribute('maxLength', '128');
+  });
+
+  it('usa el botón principal en azul al habilitar el formulario', async () => {
+    const { user } = abrirLogin();
+    await user.type(screen.getByLabelText(/correo electrónico/i), 'admin@casetech.com');
+    await user.type(screen.getByLabelText(/^contraseña$/i), 'Clave-Segura-123');
+
+    const boton = screen.getByRole('button', { name: /iniciar sesión/i });
+    expect(boton).toHaveStyle({ backgroundColor: 'rgb(37, 99, 235)' });
+  });
+
+  it('permite ver y ocultar la contraseña con el botón de visibilidad', async () => {
+    const { user } = abrirLogin();
+    const inputPass = screen.getByLabelText(/^contraseña$/i);
+    expect(inputPass).toHaveAttribute('type', 'password');
+
+    await user.click(screen.getByRole('button', { name: /ver contraseña/i }));
+    expect(inputPass).toHaveAttribute('type', 'text');
+
+    await user.click(screen.getByRole('button', { name: /ocultar contraseña/i }));
+    expect(inputPass).toHaveAttribute('type', 'password');
+  });
+
+  it('muestra error 422 si el formato de datos no es procesable', async () => {
+    const login = vi.fn().mockRejectedValue({ response: { status: 422 } });
+    const { user } = abrirLogin({ login });
+
+    await user.type(screen.getByLabelText(/correo electrónico/i), 'admin@casetech.com');
+    await user.type(screen.getByLabelText(/^contraseña$/i), 'Clave-Segura-123');
+    await user.click(screen.getByRole('button', { name: /iniciar sesión/i }));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(/formato de datos no procesable/i);
+  });
 });
