@@ -5,6 +5,7 @@
 import React, { useState, useEffect } from 'react';
 import providersApi from '../../api/providersApi';
 import { primaryButtonStyle } from '../../styles/buttons';
+import { TEXT_LIMITS } from '../../utils/fieldLimits';
 
 const EMAIL_REGEX = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const NIT_REGEX = /^[\w\-]+$/;
@@ -224,6 +225,7 @@ export function ProviderModal({ isOpen, onClose, onSuccess, providerToEdit = nul
               <input
                 type="text"
                 name="nit"
+                maxLength={TEXT_LIMITS.provider.nit}
                 value={formData.nit}
                 onChange={handleChange}
                 disabled={isEdit || loading}
@@ -251,6 +253,7 @@ export function ProviderModal({ isOpen, onClose, onSuccess, providerToEdit = nul
               <input
                 type="text"
                 name="nombre_empresa"
+                maxLength={TEXT_LIMITS.provider.nombre_empresa}
                 value={formData.nombre_empresa}
                 onChange={handleChange}
                 disabled={loading}
@@ -279,6 +282,7 @@ export function ProviderModal({ isOpen, onClose, onSuccess, providerToEdit = nul
               <input
                 type="text"
                 name="contacto_nombre"
+                maxLength={TEXT_LIMITS.provider.contacto_nombre}
                 value={formData.contacto_nombre}
                 onChange={handleChange}
                 disabled={loading}
@@ -303,6 +307,7 @@ export function ProviderModal({ isOpen, onClose, onSuccess, providerToEdit = nul
               <input
                 type="text"
                 name="contacto_telefono"
+                maxLength={TEXT_LIMITS.provider.contacto_telefono}
                 value={formData.contacto_telefono}
                 onChange={handleChange}
                 disabled={loading}
@@ -329,6 +334,7 @@ export function ProviderModal({ isOpen, onClose, onSuccess, providerToEdit = nul
             <input
               type="email"
               name="contacto_email"
+              maxLength={TEXT_LIMITS.provider.contacto_email}
               value={formData.contacto_email}
               onChange={handleChange}
               disabled={loading}
@@ -355,6 +361,7 @@ export function ProviderModal({ isOpen, onClose, onSuccess, providerToEdit = nul
             <textarea
               name="direccion"
               rows={2}
+              maxLength={TEXT_LIMITS.provider.direccion}
               value={formData.direccion}
               onChange={handleChange}
               disabled={loading}
