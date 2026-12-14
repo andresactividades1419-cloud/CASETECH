@@ -5,9 +5,11 @@
 import React, { useState, useEffect } from 'react';
 import materialsApi from '../../api/materialsApi';
 import { primaryButtonStyle } from '../../styles/buttons';
+import { NUMBER_LIMITS, TEXT_LIMITS } from '../../utils/fieldLimits';
+import { sortOptions } from '../../utils/sortList';
 import { validateMaterialForm } from '../../utils/validateMaterialForm';
 
-const UNITS_OPTIONS = [
+const UNITS_OPTIONS = sortOptions([
   { value: 'm2', label: 'Metros cuadrados (m²) — Ej: Lonas, láminas' },
   { value: 'm', label: 'Metros lineales (m) — Ej: Varillas, perfiles' },
   { value: 'pulgada', label: 'Pulgadas (in / ") — Ej: Puntillas, clavos, tornillos' },
@@ -15,7 +17,7 @@ const UNITS_OPTIONS = [
   { value: 'm3', label: 'Metros cúbicos (m³) — Ej: Icopor EPS, arena' },
   { value: 'kg', label: 'Kilogramos (kg) — Ej: Cemento, aditivos' },
   { value: 'und', label: 'Unidades (und) — Ej: Conectores, accesorios' },
-];
+], (u) => u.label);
 
 export function MaterialModal({ isOpen, onClose, onSuccess, materialToEdit = null }) {
   const isEdit = Boolean(materialToEdit);
@@ -226,6 +228,7 @@ export function MaterialModal({ isOpen, onClose, onSuccess, materialToEdit = nul
             <input
               type="text"
               name="nombre"
+              maxLength={TEXT_LIMITS.material.nombre}
               value={formData.nombre}
               onChange={handleChange}
               disabled={loading}
@@ -337,6 +340,7 @@ export function MaterialModal({ isOpen, onClose, onSuccess, materialToEdit = nul
                 type="number"
                 step="0.001"
                 min="0"
+                max={NUMBER_LIMITS.stock}
                 name="stock_actual"
                 value={formData.stock_actual}
                 onChange={handleChange}
@@ -364,6 +368,7 @@ export function MaterialModal({ isOpen, onClose, onSuccess, materialToEdit = nul
                 type="number"
                 step="0.001"
                 min="0"
+                max={NUMBER_LIMITS.stock}
                 name="stock_minimo"
                 value={formData.stock_minimo}
                 onChange={handleChange}

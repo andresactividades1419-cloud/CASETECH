@@ -13,6 +13,10 @@ import materialsApi from '../api/materialsApi';
 import { useAuth } from '../context/AuthContext';
 import MaterialModal from '../components/materials/MaterialModal';
 import AdjustmentModal from '../components/adjustments/AdjustmentModal';
+import ActionsMenu from '../components/common/ActionsMenu';
+import SortSelect from '../components/common/SortSelect';
+import { TEXT_LIMITS } from '../utils/fieldLimits';
+import { SORT_MODES, sortList } from '../utils/sortList';
 
 const ITEMS_PER_PAGE = 10;
 
@@ -25,6 +29,7 @@ export function MaterialsPage() {
   const [search, setSearch] = useState('');
   const [onlyLowStock, setOnlyLowStock] = useState(false);
   const [includeInactive, setIncludeInactive] = useState(false);
+  const [sortMode, setSortMode] = useState(SORT_MODES.AZ);
   const [currentPage, setCurrentPage] = useState(1);
   const [error, setError] = useState(null);
   const [toast, setToast] = useState(null);
@@ -95,13 +100,19 @@ export function MaterialsPage() {
 
   useEffect(() => {
     setCurrentPage(1);
-  }, [search, onlyLowStock, includeInactive]);
+  }, [search, onlyLowStock, includeInactive, sortMode]);
+
+  // Ordenar antes de paginar (A → Z por defecto)
+  const sortedMaterials = sortList(materials, sortMode, {
+    getText: (m) => m.nombre,
+    getDate: (m) => m.created_at,
+  });
 
   // Paginación (10 materiales por página)
-  const totalPages = Math.max(1, Math.ceil(materials.length / ITEMS_PER_PAGE));
+  const totalPages = Math.max(1, Math.ceil(sortedMaterials.length / ITEMS_PER_PAGE));
   const safePage = Math.min(currentPage, totalPages);
   const startIndex = (safePage - 1) * ITEMS_PER_PAGE;
-  const paginatedMaterials = materials.slice(startIndex, startIndex + ITEMS_PER_PAGE);
+  const paginatedMaterials = sortedMaterials.slice(startIndex, startIndex + ITEMS_PER_PAGE);
 
   const handleOpenCreate = () => {
     setSelectedMaterial(null);
@@ -336,6 +347,7 @@ export function MaterialsPage() {
           <input
             type="text"
             placeholder="Buscar material por nombre..."
+            maxLength={TEXT_LIMITS.search}
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             style={{
@@ -352,8 +364,14 @@ export function MaterialsPage() {
           />
         </div>
 
-        {/* Checkboxes de Filtro */}
-        <div style={{ display: 'flex', alignItems: 'center', gap: '1.5rem', flexWrap: 'wrap' }}>
+        {/* Checkboxes de Filtro y Ordenar */}
+        <div style={{ display: 'flex', alignItems: 'center', gap: '1.25rem', flexWrap: 'wrap' }}>
+          <SortSelect
+            id="materials-sort"
+            value={sortMode}
+            onChange={setSortMode}
+            textLabel="Nombre"
+          />
           <label style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', cursor: 'pointer', fontSize: '0.875rem', color: '#cbd5e1' }}>
             <input
               type="checkbox"
@@ -566,110 +584,33 @@ export function MaterialsPage() {
                         </span>
                       </td>
 
-                      {/* Columna de Acciones: Editar, Ajustar, Desactivar */}
+                      {/* Columna de Acciones: menú ⋮ */}
                       <td style={{ padding: '1rem 1.25rem', textAlign: 'center' }}>
-                        <div style={{ display: 'inline-flex', alignItems: 'center', gap: '0.45rem', flexWrap: 'nowrap' }}>
-                          {/* 1. Botón Editar */}
-                          {isAdmin && (
-                            <button
-                              onClick={() => handleOpenEdit(m)}
-                              title="Editar datos del material"
-                              style={{
-                                backgroundColor: '#1f2937',
-                                color: '#38bdf8',
-                                border: '1px solid #374151',
-                                borderRadius: '6px',
-                                padding: '0.35rem 0.6rem',
-                                fontSize: '0.8rem',
-                                fontWeight: '600',
-                                cursor: 'pointer',
-                                display: 'flex',
-                                alignItems: 'center',
-                                gap: '0.25rem',
-                                transition: 'all 0.15s ease',
-                              }}
-                              onMouseEnter={(e) => {
-                                e.currentTarget.style.borderColor = '#38bdf8';
-                                e.currentTarget.style.backgroundColor = '#1e293b';
-                              }}
-                              onMouseLeave={(e) => {
-                                e.currentTarget.style.borderColor = '#374151';
-                                e.currentTarget.style.backgroundColor = '#1f2937';
-                              }}
-                            >
-                              <span>✏️</span>
-                              <span>Editar</span>
-                            </button>
-                          )}
-
-                          {/* 2. Botón Ajustar Stock */}
-                          <button
-                            onClick={() => handleOpenAdjustment(m.id)}
-                            title={`Solicitar ajuste manual de inventario para ${m.nombre}`}
-                            style={{
-                              backgroundColor: '#1f2937',
-                              color: '#38bdf8',
-                              border: '1px solid #374151',
-                              borderRadius: '6px',
-                              padding: '0.35rem 0.6rem',
-                              fontSize: '0.8rem',
-                              fontWeight: '600',
-                              cursor: 'pointer',
-                              display: 'flex',
-                              alignItems: 'center',
-                              gap: '0.25rem',
-                              transition: 'all 0.15s ease',
-                            }}
-                            onMouseEnter={(e) => {
-                              e.currentTarget.style.borderColor = '#38bdf8';
-                              e.currentTarget.style.backgroundColor = '#1e293b';
-                            }}
-                            onMouseLeave={(e) => {
-                              e.currentTarget.style.borderColor = '#374151';
-                              e.currentTarget.style.backgroundColor = '#1f2937';
-                            }}
-                          >
-                            <span>⚖️</span>
-                            <span>Ajustar</span>
-                          </button>
-
-                          {/* 3. Botón Toggle Estado (Borrado Lógico) */}
-                          {isAdmin && (
-                            <button
-                              onClick={() => handleToggleStatus(m)}
-                              disabled={actionLoadingId === m.id}
-                              title={m.activo ? 'Desactivar insumo (Borrado Lógico)' : 'Reactivar insumo'}
-                              style={{
-                                backgroundColor: m.activo ? 'rgba(239, 68, 68, 0.12)' : 'rgba(16, 185, 129, 0.12)',
-                                color: m.activo ? '#f87171' : '#34d399',
-                                border: m.activo ? '1px solid rgba(239, 68, 68, 0.3)' : '1px solid rgba(16, 185, 129, 0.3)',
-                                borderRadius: '6px',
-                                padding: '0.35rem 0.6rem',
-                                fontSize: '0.8rem',
-                                fontWeight: '600',
-                                cursor: actionLoadingId === m.id ? 'not-allowed' : 'pointer',
-                                display: 'flex',
-                                alignItems: 'center',
-                                gap: '0.25rem',
-                                transition: 'all 0.15s ease',
-                              }}
-                            >
-                              {actionLoadingId === m.id ? (
-                                <span>⏳</span>
-                              ) : m.activo ? (
-                                <>
-                                  <span>🚫</span>
-                                  <span>Desactivar</span>
-                                </>
-                              ) : (
-                                <>
-                                  <span>✅</span>
-                                  <span>Reactivar</span>
-                                </>
-                              )}
-                            </button>
-                          )}
-                        </div>
+                        <ActionsMenu
+                          label={`Acciones de ${m.nombre}`}
+                          items={[
+                            {
+                              label: 'Editar',
+                              icon: '✏️',
+                              hidden: !isAdmin,
+                              onClick: () => handleOpenEdit(m),
+                            },
+                            {
+                              label: 'Ajustar stock',
+                              icon: '⚖️',
+                              variant: 'warning',
+                              onClick: () => handleOpenAdjustment(m.id),
+                            },
+                            {
+                              label: m.activo ? 'Desactivar' : 'Reactivar',
+                              icon: m.activo ? '🚫' : '✅',
+                              variant: m.activo ? 'danger' : 'success',
+                              disabled: actionLoadingId === m.id,
+                              hidden: !isAdmin,
+                              onClick: () => handleToggleStatus(m),
+                            },
+                          ]}
+                        />
                       </td>
                     </tr>
                   );
